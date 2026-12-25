@@ -1,0 +1,78 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "config_h",
+    out = "generated/config.h",
+    template = "config.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_GETAUXVAL": "0",
+            "HAVE_DIRENT_D_TYPE": "1",
+        },
+        "//bazel:linux": {
+            "HAVE_GETAUXVAL": "1",
+            "HAVE_DIRENT_D_TYPE": "1",
+        },
+        "//conditions:default": {
+            "HAVE_GETAUXVAL": "0",
+            "HAVE_DIRENT_D_TYPE": "1",
+        },
+    }),
+)
+
+cc_library(
+    name = "corerun_config",
+    hdrs = [":config_h"],
+    strip_include_prefix = "generated",
+)
+
+cc_binary(
+    name = "corerun",
+    srcs = [
+        "corerun.cpp",
+        "dotenv.cpp",
+    ] + glob(
+        [
+            "*.h",
+            "*.hpp",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts(),
+    cxxopts = base_cxxopts(),
+    linkopts = select({
+        "//bazel:macos": [
+            "-Xlinker",
+            "-exported_symbol",
+            "-Xlinker",
+            "_GetCurrentClrDetails",
+            "-rdynamic",
+            "-lpthread",
+        ],
+        "//bazel:linux": [
+            "-rdynamic",
+            "-lpthread",
+            "-ldl",
+        ],
+        "//conditions:default": [],
+    }),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        ":corerun_config",
+        "//bazel:version_files",
+        "//src/coreclr/hosts:hosts_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/corehost:corehost_headers",
+        "//src/native/minipal",
+    ],
+)

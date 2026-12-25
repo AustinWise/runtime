@@ -1,0 +1,15 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_binary(
+    name = "watchdog",
+    srcs = ["watchdog.cpp"],
+    copts = base_copts(),
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines(),
+    deps = [
+        "//src/native:native_inc",
+    ],
+)

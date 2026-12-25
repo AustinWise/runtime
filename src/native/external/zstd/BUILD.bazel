@@ -1,0 +1,43 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "zstd",
+    srcs = glob(
+        [
+            "lib/common/*.c",
+            "lib/compress/*.c",
+            "lib/decompress/*.c",
+            "lib/dictBuilder/*.c",
+        ],
+        allow_empty = True,
+    ),
+    hdrs = glob(
+        [
+            "lib/*.h",
+            "lib/common/*.h",
+            "lib/compress/*.h",
+            "lib/decompress/*.h",
+            "lib/dictBuilder/*.h",
+        ],
+        allow_empty = True,
+    ),
+    conlyopts = base_conlyopts(),
+    copts = base_copts() + [
+        "-Isrc/native/external/zstd/lib",
+        "-Isrc/native/external/zstd/lib/common",
+        "-Wno-undef",
+        "-Wno-shadow",
+        "-Wno-cast-align",
+        "-Wno-cast-qual",
+        "-Wno-strict-prototypes",
+    ],
+    includes = ["lib"],
+    local_defines = base_defines() + [
+        "XXH_NAMESPACE=ZSTD_",
+        "ZSTD_LEGACY_SUPPORT=0",
+        "ZSTD_DISABLE_ASM",
+    ],
+)

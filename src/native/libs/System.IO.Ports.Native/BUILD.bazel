@@ -1,0 +1,28 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "System.IO.Ports.Native",
+    srcs = [
+        "pal_serial.c",
+        "pal_termios.c",
+    ],
+    hdrs = glob(["*.h"]),
+    conlyopts = [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+    ],
+    copts = base_copts() + ["-Isrc/native/libs/System.IO.Ports.Native"],
+    local_defines = base_defines() + [
+        "PALEXPORT=EXTERN_C",
+        "__APPLE_USE_RFC_3542",
+        "STATIC_LIBS_ONLY",
+    ],
+    deps = [
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)

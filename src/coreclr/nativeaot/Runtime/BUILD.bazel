@@ -1,0 +1,461 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_cxxopts", "base_defines", "cdac_descriptor", "event_data_gen")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "config_h",
+    out = "generated/config.h",
+    template = "unix/config.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_AUXV_HWCAP_H": "0",
+            "HAVE_UCONTEXT_H": "1",
+            "HAVE_PTHREAD_CONDATTR_SETCLOCK": "0",
+            "HAVE_PTHREAD_GETTHREADID_NP": "0",
+            "HAVE_CLOCK_NANOSLEEP": "0",
+            "HAVE_SYSCTLBYNAME": "1",
+            "HAVE_GREGSET_T": "0",
+            "HAVE___GREGSET_T": "0",
+            "HAVE_FPSTATE_GLIBC_RESERVED1": "0",
+            "HAVE_PUBLIC_XSTATE_STRUCT": "0",
+            "HAVE__FPX_SW_BYTES_WITH_XSTATE_BV": "0",
+            "HAVE_SIGINFO_T": "1",
+            "HAVE_LWP_SELF": "0",
+            "HAVE_CLOCK_GETTIME_NSEC_NP": "1",
+            "HAVE_SCHED_GETAFFINITY": "0",
+        },
+        "//conditions:default": {
+            "HAVE_UCONTEXT_H": "1",
+            "HAVE_SIGINFO_T": "1",
+        },
+    }),
+)
+
+cc_library(
+    name = "naot_config",
+    hdrs = [":config_h"],
+    strip_include_prefix = "generated",
+)
+
+# Generate AsmOffsets.inc from unix/AsmOffsets.cpp using clang++ -E
+genrule(
+    name = "asmoffsets_inc",
+    srcs = [
+        "unix/AsmOffsets.cpp",
+    ] + glob(
+        [
+            "**/*.h",
+            "**/*.hpp",
+            "**/*.inl",
+            "**/*.inc",
+        ],
+        allow_empty = True,
+    ) + [
+        "//src/coreclr/inc:clr_inc_files",
+        "//src/coreclr/pal:pal_inc_files",
+    ],
+    outs = ["generated_asm/AsmOffsets.inc"],
+    cmd = (
+        "clang++ -E -P -std=gnu++17 -DDEBUG -D_DEBUG -DHOST_64BIT -DHOST_APPLE -DHOST_ARM64 -DHOST_OSX -DHOST_UNIX " +
+        "-DTARGET_64BIT -DTARGET_APPLE -DTARGET_ARM64 -DTARGET_OSX -DTARGET_UNIX -DNATIVEAOT -DFEATURE_NATIVEAOT " +
+        "-DFEATURE_MULTITHREADING -DFEATURE_HIJACK -DFEATURE_EVENT_TRACE -DFEATURE_PERFTRACING " +
+        "-DFEATURE_OBJCMARSHAL -DFEATURE_JAVAMARSHAL -DFEATURE_CONSERVATIVE_GC " +
+        "-Isrc/coreclr/nativeaot/Runtime -Isrc/coreclr/nativeaot/Runtime/arm64 " +
+        "-Isrc/coreclr/inc -Isrc/coreclr/pal/inc -Isrc/coreclr/pal/inc/rt -Isrc/native -Isrc/native/inc " +
+        "$(location unix/AsmOffsets.cpp) > $@"
+    ),
+)
+
+cc_library(
+    name = "naot_asmoffsets",
+    hdrs = [":asmoffsets_inc"],
+    strip_include_prefix = "generated_asm",
+)
+
+event_data_gen(
+    name = "nativeaot_event_data",
+    exclusions = "//src/coreclr/vm:ClrEtwAllMeta.lst",
+    flavor = "nativeaot",
+    inclusion_list = "eventpipe/gen-eventing-event-inc.lst",
+    manifest = "//src/coreclr/vm:ClrEtwAll.man",
+    outs = [
+        "clretwallmain.cpp",
+        "clretwallmain.h",
+        "clreventpipewriteevents.h",
+        "disabledclretwallmain.cpp",
+        "etmdummy.h",
+        "eventpipe/dotnetruntime.cpp",
+        "eventpipe/dotnetruntimeprivate.cpp",
+        "eventpipe/dotnetruntimerundown.cpp",
+        "eventpipe/eventpipehelpers.cpp",
+    ],
+    provider = "none",
+)
+
+cc_library(
+    name = "naot_eventing_headers",
+    hdrs = [
+        ":clretwallmain.h",
+        ":clreventpipewriteevents.h",
+        ":etmdummy.h",
+    ],
+    includes = ["."],
+)
+
+NAOT_DEFINES = base_defines() + [
+    "FEATURE_CONSERVATIVE_GC",
+    "FEATURE_EVENT_TRACE",
+    "FEATURE_HIJACK",
+    "FEATURE_JAVAMARSHAL",
+    "FEATURE_MANUALLY_MANAGED_CARD_BUNDLES",
+    "FEATURE_NATIVEAOT",
+    "FEATURE_OBJCMARSHAL",
+    "FEATURE_PERFTRACING",
+    "FEATURE_USE_SOFTWARE_WRITE_WATCH_FOR_GC_HEAP",
+    "GC_DESCRIPTOR",
+    "NATIVEAOT",
+    "VERIFY_HEAP",
+]
+
+NAOT_HDRS = glob(
+    [
+        "**/*.h",
+        "**/*.hpp",
+        "**/*.inl",
+        "**/*.inc",
+    ],
+    allow_empty = True,
+)
+
+cc_library(
+    name = "naot_unix_headers",
+    hdrs = glob(
+        [
+            "unix/**/*.inc",
+            "unix/**/*.h",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["unix"],
+)
+
+NAOT_DEPS = [
+    ":naot_unix_headers",
+    ":naot_asmoffsets",
+    ":naot_config",
+    ":naot_eventing_headers",
+    "//bazel:version_files",
+    "//src/coreclr/gc:gc_config",
+    "//src/coreclr/gc:gc_headers",
+    "//src/coreclr/inc:clr_inc_headers",
+    "//src/coreclr/pal:pal_headers",
+    "//src/coreclr/runtime:runtime_headers",
+    "//src/coreclr/utilcode:yieldprocessornormalized_hdr",
+    "//src/coreclr/vm:gcinfodecoder_hdr",
+    "//src/native:native_inc",
+    "//src/native/containers:dn-containers",
+    "//src/native/eventpipe:eventpipe_headers",
+    "//src/native/external/llvm-libunwind:llvm_libunwind",
+    "//src/native/minipal:aotminipal",
+]
+
+NAOT_COPTS = base_copts() + [
+    "-iquote",
+    "src/coreclr/nativeaot/Runtime",
+    "-iquote",
+    "src/coreclr/nativeaot/Runtime/arm64",
+    "-iquote",
+    "src/coreclr/nativeaot/Runtime/inc",
+    "-iquote",
+    "src/coreclr/gc/env",
+    "-Isrc/coreclr/nativeaot/Runtime",
+    "-Isrc/coreclr/nativeaot/Runtime/arm64",
+    "-Isrc/coreclr/nativeaot/Runtime/inc",
+    "-Isrc/coreclr/nativeaot/Runtime/unix",
+    "-Isrc/coreclr/nativeaot/Runtime/eventpipe",
+    "-Isrc/coreclr/gc",
+    "-Isrc/coreclr/gc/env",
+    "-Isrc/coreclr/gc/unix",
+]
+
+NAOT_COMMON_SRCS = [
+    "//src/coreclr/gc:gcbridge.cpp",
+    "//src/coreclr/gc:gccommon.cpp",
+    "//src/coreclr/gc:gcconfig.cpp",
+    "//src/coreclr/gc:gceventstatus.cpp",
+    "//src/coreclr/gc:gchandletable.cpp",
+    "//src/coreclr/gc:gcload.cpp",
+    "//src/coreclr/gc:gcscan.cpp",
+    "//src/coreclr/gc:handletable.cpp",
+    "//src/coreclr/gc:handletablecache.cpp",
+    "//src/coreclr/gc:handletablecore.cpp",
+    "//src/coreclr/gc:handletablescan.cpp",
+    "//src/coreclr/gc:objecthandle.cpp",
+    "//src/coreclr/gc:softwarewritewatch.cpp",
+    "//src/coreclr/gc:unix/events.cpp",
+    "//src/coreclr/gc:unix/gcenv.unix.cpp",
+    "//src/coreclr/gc:unix/numasupport.cpp",
+    "//src/coreclr/runtime:MathHelpers.cpp",
+    "//src/coreclr/runtime:MiscNativeHelpers.cpp",
+    "//src/coreclr/runtime:ProcessEnvironment.cpp",
+    "//src/coreclr/runtime:SignalSafeThreadMap.cpp",
+    "//src/coreclr/runtime:unix/CLREventBase.cpp",
+    "//src/coreclr/runtime:unix/CreateDumpLauncher.cpp",
+    "//src/native/minipal:xoshiro128pp.c",
+    "AsmOffsetsVerify.cpp",
+    "Crst.cpp",
+    "EHHelpers.cpp",
+    "FinalizerHelpers.cpp",
+    "GCHelpers.cpp",
+    "GCMemoryHelpers.cpp",
+    "GcEnum.cpp",
+    "HandleTableHelpers.cpp",
+    "MethodTable.cpp",
+    "MiscHelpers.cpp",
+    "ObjectLayout.cpp",
+    "RestrictedCallouts.cpp",
+    "RhConfig.cpp",
+    "RuntimeInstance.cpp",
+    "StackFrameIterator.cpp",
+    "SyncClean.cpp",
+    "ThunksMapping.cpp",
+    "TypeManager.cpp",
+    "event.cpp",
+    "gcenv.ee.cpp",
+    "gcheaputilities.cpp",
+    "gctoclreventsink.cpp",
+    "interoplibinterface_java.cpp",
+    "interoplibinterface_objc.cpp",
+    "portable.cpp",
+    "rhassert.cpp",
+    "startup.cpp",
+    "stressLog.cpp",
+    "thread.cpp",
+    "threadstore.cpp",
+    "unix/HardwareExceptions.cpp",
+    "unix/NativeContext.cpp",
+    "unix/PalCreateDump.cpp",
+    "unix/PalUnix.cpp",
+    "unix/UnixNativeCodeManager.cpp",
+    "unix/UnixSignals.cpp",
+    "unix/UnwindHelpers.cpp",
+    "yieldprocessornormalized.cpp",
+]
+
+NAOT_ARM64_SRCS = [
+    "//src/coreclr/runtime:arm64/AllocFast.S",
+    "//src/coreclr/runtime:arm64/EHHelpers.S",
+    "//src/coreclr/runtime:arm64/MiscStubs.S",
+    "//src/coreclr/runtime:arm64/WriteBarriers.S",
+    "arm64/DispatchResolve.S",
+    "arm64/ExceptionHandling.S",
+    "arm64/GcProbe.S",
+    "arm64/PInvoke.S",
+    "arm64/ThunkPoolThunks.S",
+]
+
+GC_CORE_SRCS = [
+    "//src/coreclr/gc:allocation.cpp",
+    "//src/coreclr/gc:background.cpp",
+    "//src/coreclr/gc:card_table.cpp",
+    "//src/coreclr/gc:collect.cpp",
+    "//src/coreclr/gc:diagnostics.cpp",
+    "//src/coreclr/gc:dynamic_heap_count.cpp",
+    "//src/coreclr/gc:dynamic_tuning.cpp",
+    "//src/coreclr/gc:finalization.cpp",
+    "//src/coreclr/gc:gc.cpp",
+    "//src/coreclr/gc:gcee.cpp",
+    "//src/coreclr/gc:init.cpp",
+    "//src/coreclr/gc:interface.cpp",
+    "//src/coreclr/gc:mark_phase.cpp",
+    "//src/coreclr/gc:memory.cpp",
+    "//src/coreclr/gc:no_gc.cpp",
+    "//src/coreclr/gc:plan_phase.cpp",
+    "//src/coreclr/gc:region_allocator.cpp",
+    "//src/coreclr/gc:region_free_list.cpp",
+    "//src/coreclr/gc:regions_segments.cpp",
+    "//src/coreclr/gc:relocate_compact.cpp",
+    "//src/coreclr/gc:sweep.cpp",
+]
+
+cdac_descriptor(
+    name = "nativeaot_cdac_contract_descriptor",
+    contract_name = "DotNetRuntimeContractDescriptor",
+    export_visible = True,
+)
+
+cdac_descriptor(
+    name = "nativeaot_gc_wks_descriptor",
+    contract_name = "GCContractDescriptorWKS",
+    export_visible = False,
+)
+
+cdac_descriptor(
+    name = "nativeaot_gc_svr_descriptor",
+    contract_name = "GCContractDescriptorSVR",
+    export_visible = False,
+)
+
+cc_library(
+    name = "Runtime.WorkstationGC",
+    srcs = NAOT_COMMON_SRCS + GC_CORE_SRCS + select({
+        "//bazel:arm64": NAOT_ARM64_SRCS,
+        "//conditions:default": [],
+    }),
+    hdrs = NAOT_HDRS,
+    conlyopts = base_conlyopts(),
+    copts = NAOT_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = NAOT_DEFINES,
+    deps = NAOT_DEPS + [
+        ":nativeaot_cdac_contract_descriptor",
+        ":nativeaot_gc_wks_descriptor",
+    ],
+)
+
+cc_library(
+    name = "Runtime.ServerGC",
+    srcs = NAOT_COMMON_SRCS + GC_CORE_SRCS + select({
+        "//bazel:arm64": NAOT_ARM64_SRCS,
+        "//conditions:default": [],
+    }),
+    hdrs = NAOT_HDRS,
+    conlyopts = base_conlyopts(),
+    copts = NAOT_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = NAOT_DEFINES + [
+        "FEATURE_SVR_GC",
+        "SERVER_GC",
+    ],
+    deps = NAOT_DEPS + [
+        ":nativeaot_cdac_contract_descriptor",
+        ":nativeaot_gc_wks_descriptor",
+        ":nativeaot_gc_svr_descriptor",
+    ],
+)
+
+cc_library(
+    name = "standalonegc-disabled",
+    srcs = ["clrgc.disabled.cpp"],
+    hdrs = NAOT_HDRS,
+    copts = NAOT_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = NAOT_DEFINES,
+    deps = NAOT_DEPS,
+)
+
+cc_library(
+    name = "standalonegc-enabled",
+    srcs = ["clrgc.enabled.cpp"],
+    hdrs = NAOT_HDRS,
+    copts = NAOT_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = NAOT_DEFINES,
+    deps = NAOT_DEPS,
+)
+
+alias(
+    name = "Runtime.VxsortEnabled",
+    actual = "//src/coreclr/gc:gc_vxsort",
+)
+
+cc_library(
+    name = "Runtime.VxsortDisabled",
+    srcs = ["//src/coreclr/gc:vxsort/dummy.cpp"],
+    copts = NAOT_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = NAOT_DEFINES,
+    deps = NAOT_DEPS,
+)
+
+cc_library(
+    name = "eventpipe-disabled",
+    srcs = [
+        ":disabledclretwallmain.cpp",
+        "disabledeventpipeinternal.cpp",
+        "disabledeventtrace.cpp",
+        "disabledruntimeeventinternal.cpp",
+        "//src/native/eventpipe:eventpipe-interface-disabled.cpp",
+    ],
+    hdrs = NAOT_HDRS,
+    copts = NAOT_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = NAOT_DEFINES,
+    deps = NAOT_DEPS,
+)
+
+genrule(
+    name = "naot_eventpipe_unity_gen",
+    srcs = [
+        "//src/native/eventpipe:dn_diagnosticserver_srcs",
+        "//src/native/eventpipe:dn_diagnosticserver_pal_srcs",
+        "//src/native/eventpipe:dn_eventpipe_srcs",
+    ],
+    outs = ["naot_eventpipe_unity.cpp"],
+    cmd = """
+cat << 'EOF' > $@
+#include "src/native/eventpipe/ds-dump-protocol.c"
+#include "src/native/eventpipe/ds-eventpipe-protocol.c"
+#include "src/native/eventpipe/ds-ipc.c"
+#include "src/native/eventpipe/ds-ipc-pal-socket.c"
+#include "src/native/eventpipe/ds-portable-rid.c"
+#include "src/native/eventpipe/ds-process-protocol.c"
+#include "src/native/eventpipe/ds-profiler-protocol.c"
+#include "src/native/eventpipe/ds-protocol.c"
+#include "src/native/eventpipe/ds-server.c"
+#include "src/native/eventpipe/ep.c"
+#include "src/native/eventpipe/ep-block.c"
+#include "src/native/eventpipe/ep-buffer.c"
+#include "src/native/eventpipe/ep-buffer-manager.c"
+#include "src/native/eventpipe/ep-config.c"
+#include "src/native/eventpipe/ep-event.c"
+#include "src/native/eventpipe/ep-event-instance.c"
+#include "src/native/eventpipe/ep-event-payload.c"
+#include "src/native/eventpipe/ep-event-source.c"
+#include "src/native/eventpipe/ep-file.c"
+#include "src/native/eventpipe/ep-json-file.c"
+#include "src/native/eventpipe/ep-metadata-generator.c"
+#include "src/native/eventpipe/ep-provider.c"
+#include "src/native/eventpipe/ep-sample-profiler.c"
+#include "src/native/eventpipe/ep-session.c"
+#include "src/native/eventpipe/ep-session-provider.c"
+#include "src/native/eventpipe/ep-stack-contents.c"
+#include "src/native/eventpipe/ep-stream.c"
+#include "src/native/eventpipe/ep-string.c"
+#include "src/native/eventpipe/ep-thread.c"
+EOF
+""",
+)
+
+cc_library(
+    name = "eventpipe-enabled",
+    srcs = [
+        ":clretwallmain.cpp",
+        ":eventpipe/dotnetruntime.cpp",
+        ":eventpipe/dotnetruntimeprivate.cpp",
+        ":eventpipe/dotnetruntimerundown.cpp",
+        ":eventpipe/eventpipehelpers.cpp",
+        ":naot_eventpipe_unity_gen",
+        "EnabledEventPipeInterface.cpp",
+        "eventpipe/ds-rt-aot.cpp",
+        "eventpipe/ep-rt-aot.cpp",
+        "eventpipeinternal.cpp",
+        "eventtrace.cpp",
+        "eventtrace_bulktype.cpp",
+        "eventtrace_gcheap.cpp",
+        "profheapwalkhelper.cpp",
+        "runtimeeventinternal.cpp",
+    ],
+    hdrs = NAOT_HDRS,
+    copts = NAOT_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = NAOT_DEFINES,
+    textual_hdrs = [
+        "//src/native/eventpipe:dn_diagnosticserver_srcs",
+        "//src/native/eventpipe:dn_diagnosticserver_pal_srcs",
+        "//src/native/eventpipe:dn_eventpipe_srcs",
+    ],
+    deps = NAOT_DEPS,
+)

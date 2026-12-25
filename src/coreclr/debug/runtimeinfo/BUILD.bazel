@@ -1,0 +1,64 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+genrule(
+    name = "runtimemoduleindex_h",
+    srcs = [
+        "//src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib",
+        "//eng/native:genmoduleindex.sh",
+    ],
+    outs = ["generated/runtimemoduleindex.h"],
+    cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib) $@",
+)
+
+genrule(
+    name = "dacmoduleindex_h",
+    srcs = [
+        "//src/coreclr/dlls/mscordac:libmscordaccore.dylib",
+        "//eng/native:genmoduleindex.sh",
+    ],
+    outs = ["generated/dacmoduleindex.h"],
+    cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordac:libmscordaccore.dylib) $@",
+)
+
+genrule(
+    name = "dbimoduleindex_h",
+    srcs = [
+        "//src/coreclr/dlls/mscordbi:libmscordbi.dylib",
+        "//eng/native:genmoduleindex.sh",
+    ],
+    outs = ["generated/dbimoduleindex.h"],
+    cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordbi:libmscordbi.dylib) $@",
+)
+
+cc_library(
+    name = "moduleindex_headers",
+    hdrs = [
+        ":dacmoduleindex_h",
+        ":dbimoduleindex_h",
+        ":runtimemoduleindex_h",
+    ],
+    strip_include_prefix = "generated",
+)
+
+cc_library(
+    name = "runtimeinfo",
+    srcs = ["runtimeinfo.cpp"],
+    copts = base_copts() + ["-Isrc/coreclr/debug/runtimeinfo"],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        ":moduleindex_headers",
+        "//bazel:version_files",
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)

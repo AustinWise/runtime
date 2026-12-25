@@ -1,0 +1,19 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "histogram.cpp",
+])
+
+cc_library(
+    name = "jitshared_headers",
+    hdrs = glob(
+        [
+            "*.h",
+            "*.inl",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["."],
+)

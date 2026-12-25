@@ -1,0 +1,26 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "processrc.sh",
+    "processrc.ps1",
+])
+
+cc_library(
+    name = "nativeresourcestring",
+    srcs = ["resourcestring.cpp"],
+    hdrs = glob(["*.h"]),
+    copts = base_copts(),
+    cxxopts = base_cxxopts(),
+    includes = ["."],
+    local_defines = base_defines() + clr_feature_defines(),
+    deps = [
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)

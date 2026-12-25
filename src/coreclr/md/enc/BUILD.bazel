@@ -1,0 +1,140 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+MDRUNTIMERW_SRCS = [
+    "liteweightstgdbrw.cpp",
+    "mdinternalrw.cpp",
+    "metamodelenc.cpp",
+    "metamodelrw.cpp",
+    "peparse.cpp",
+    "rwutil.cpp",
+    "stgio.cpp",
+    "stgtiggerstorage.cpp",
+    "stgtiggerstream.cpp",
+]
+
+MDRUNTIMERW_HDRS = glob(
+    [
+        "**/*.h",
+        "**/*.inl",
+    ],
+    allow_empty = True,
+)
+
+cc_library(
+    name = "mdruntimerw_wks",
+    srcs = MDRUNTIMERW_SRCS,
+    hdrs = MDRUNTIMERW_HDRS,
+    copts = base_copts() + ["-Isrc/coreclr/md/enc"],
+    cxxopts = base_cxxopts() + [
+        "-include",
+        "src/coreclr/md/enc/stdafx.h",
+    ],
+    local_defines = base_defines() + clr_feature_defines() + [
+        "FEATURE_METADATA_EMIT",
+        "FEATURE_METADATA_EMIT_ALL",
+        "FEATURE_METADATA_INTERNAL_APIS",
+        "FEATURE_METADATA_IN_VM",
+        "FEATURE_METADATA_PUBLIC_INTERFACES",
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        "//bazel:version_files",
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/hosts:hosts_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/inc:eventing_headers",
+        "//src/coreclr/interpreter:interpreter_inc",
+        "//src/coreclr/md:md_inc",
+        "//src/coreclr/md/compiler:mdcompiler_headers",
+        "//src/coreclr/md/runtime:mdruntime_headers",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+    alwayslink = True,
+)
+
+MDRUNTIMERW_DEPS = [
+    "//bazel:version_files",
+    "//src/coreclr/debug:debug_inc",
+    "//src/coreclr/hosts:hosts_inc",
+    "//src/coreclr/inc:clr_inc_headers",
+    "//src/coreclr/inc:eventing_headers",
+    "//src/coreclr/interpreter:interpreter_inc",
+    "//src/coreclr/md:md_inc",
+    "//src/coreclr/md/compiler:mdcompiler_headers",
+    "//src/coreclr/md/runtime:mdruntime_headers",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/coreclr/nativeresources:nativeresourcestring",
+    "//src/coreclr/pal:pal_headers",
+    "//src/native:native_inc",
+    "//src/native/minipal",
+]
+
+cc_library(
+    name = "mdruntimerw_nohost",
+    srcs = MDRUNTIMERW_SRCS,
+    hdrs = MDRUNTIMERW_HDRS,
+    copts = base_copts() + ["-Isrc/coreclr/md/enc"],
+    cxxopts = base_cxxopts() + [
+        "-include",
+        "src/coreclr/md/enc/stdafx.h",
+    ],
+    local_defines = base_defines() + clr_feature_defines() + [
+        "FEATURE_METADATA_EMIT",
+        "FEATURE_METADATA_INTERNAL_APIS",
+        "FEATURE_METADATA_IN_VM",
+        "FEATURE_METADATA_PERMISSION_SETS",
+        "FEATURE_METADATA_PUBLIC_INTERFACES",
+        "PROFILING_SUPPORTED",
+        "SELF_NO_HOST",
+    ],
+    deps = MDRUNTIMERW_DEPS,
+)
+
+cc_library(
+    name = "mdruntimerw_dac",
+    srcs = MDRUNTIMERW_SRCS,
+    hdrs = MDRUNTIMERW_HDRS,
+    copts = base_copts() + ["-Isrc/coreclr/md/enc"],
+    cxxopts = base_cxxopts() + [
+        "-include",
+        "src/coreclr/md/enc/stdafx.h",
+    ],
+    local_defines = base_defines() + clr_feature_defines() + [
+        "DACCESS_COMPILE",
+        "FEATURE_METADATA_EMIT",
+        "FEATURE_METADATA_EMIT_IN_DEBUGGER",
+        "FEATURE_METADATA_INTERNAL_APIS",
+        "FEATURE_METADATA_PUBLIC_INTERFACES",
+        "PROFILING_SUPPORTED",
+    ],
+    deps = MDRUNTIMERW_DEPS,
+)
+
+cc_library(
+    name = "mdruntimerw_dbi",
+    srcs = MDRUNTIMERW_SRCS,
+    hdrs = MDRUNTIMERW_HDRS,
+    copts = base_copts() + ["-Isrc/coreclr/md/enc"],
+    cxxopts = base_cxxopts() + [
+        "-include",
+        "src/coreclr/md/enc/stdafx.h",
+    ],
+    local_defines = base_defines() + clr_feature_defines() + [
+        "DBI_COMPILE",
+        "FEATURE_METADATA_EMIT",
+        "FEATURE_METADATA_EMIT_IN_DEBUGGER",
+        "FEATURE_METADATA_INTERNAL_APIS",
+        "FEATURE_METADATA_LOAD_TRUSTED_IMAGES",
+        "FEATURE_METADATA_PUBLIC_INTERFACES",
+        "FEATURE_METADATA_RELEASE_MEMORY_ON_REOPEN",
+        "PROFILING_SUPPORTED",
+    ],
+    deps = MDRUNTIMERW_DEPS,
+)

@@ -1,0 +1,31 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "unix/CLREventBase.cpp",
+    "unix/CreateDumpLauncher.cpp",
+    "CachedInterfaceDispatch.cpp",
+    "MathHelpers.cpp",
+    "MiscNativeHelpers.cpp",
+    "ProcessEnvironment.cpp",
+    "SignalSafeThreadMap.cpp",
+    "arm64/AllocFast.S",
+    "arm64/EHHelpers.S",
+    "arm64/MiscStubs.S",
+    "arm64/StubDispatch.S",
+    "arm64/WriteBarriers.S",
+])
+
+cc_library(
+    name = "runtime_headers",
+    hdrs = glob(
+        [
+            "**/*.h",
+            "**/*.inc",
+            "**/*.inl",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["."],
+)

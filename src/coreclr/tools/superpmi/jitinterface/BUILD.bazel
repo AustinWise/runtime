@@ -1,0 +1,58 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "superpmi-jitinterface",
+    srcs = [
+        "jitinterface.cpp",
+        "//src/coreclr/tools/aot/jitinterface:jithost.cpp",
+    ],
+    hdrs = glob(
+        [
+            "*.h",
+            "*.inl",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-Isrc/coreclr/tools/superpmi/jitinterface",
+        "-Isrc/coreclr/tools/aot/jitinterface",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines(),
+    deps = [
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/jit:jit_headers",
+        "//src/coreclr/pal:pal_headers",
+        "//src/coreclr/tools/aot/jitinterface:jitinterface_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)
+
+cc_library(
+    name = "superpmi-shim-jitinterface",
+    srcs = ["shim.cpp"],
+    hdrs = glob(
+        [
+            "*.h",
+            "*.inl",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-Isrc/coreclr/tools/superpmi/jitinterface",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines(),
+    deps = [
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/jit:jit_headers",
+        "//src/coreclr/pal:pal_headers",
+        "//src/coreclr/tools/aot/jitinterface:jitinterface_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)

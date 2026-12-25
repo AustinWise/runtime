@@ -1,0 +1,110 @@
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load(":clr_rules.bzl", "version_files")
+
+package(default_visibility = ["//visibility:public"])
+
+# CoreCLR build configuration: Debug, Checked, or Release.
+string_flag(
+    name = "configuration",
+    build_setting_default = "Debug",
+    values = [
+        "Debug",
+        "Checked",
+        "Release",
+    ],
+)
+
+# Optional path to a prebuilt cdac-build-tool.dll; empty uses contractdescriptorstub.c.
+string_flag(
+    name = "cdac_build_tool",
+    build_setting_default = "",
+)
+
+config_setting(
+    name = "config_debug",
+    flag_values = {":configuration": "Debug"},
+)
+
+config_setting(
+    name = "config_checked",
+    flag_values = {":configuration": "Checked"},
+)
+
+config_setting(
+    name = "config_release",
+    flag_values = {":configuration": "Release"},
+)
+
+config_setting(
+    name = "osx_arm64",
+    constraint_values = [
+        "@platforms//os:macos",
+        "@platforms//cpu:arm64",
+    ],
+)
+
+config_setting(
+    name = "osx_x86_64",
+    constraint_values = [
+        "@platforms//os:macos",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+config_setting(
+    name = "linux_x86_64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+config_setting(
+    name = "linux_arm64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:arm64",
+    ],
+)
+
+config_setting(
+    name = "windows_x86_64",
+    constraint_values = [
+        "@platforms//os:windows",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+config_setting(
+    name = "macos",
+    constraint_values = ["@platforms//os:macos"],
+)
+
+config_setting(
+    name = "linux",
+    constraint_values = ["@platforms//os:linux"],
+)
+
+config_setting(
+    name = "windows",
+    constraint_values = ["@platforms//os:windows"],
+)
+
+config_setting(
+    name = "arm64",
+    constraint_values = ["@platforms//cpu:arm64"],
+)
+
+config_setting(
+    name = "x86_64",
+    constraint_values = ["@platforms//cpu:x86_64"],
+)
+
+exports_files([
+    "configure_header.py",
+])
+
+# Generated version files (_version.c, _version.h, runtime_version.h)
+version_files(
+    name = "version_files",
+)

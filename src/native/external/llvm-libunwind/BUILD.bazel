@@ -1,0 +1,32 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "llvm_libunwind",
+    srcs = [
+        "src/Unwind-EHABI.cpp",
+        "src/UnwindRegistersRestore.S",
+        "src/UnwindRegistersSave.S",
+        "src/libunwind.cpp",
+    ],
+    hdrs = glob(
+        [
+            "include/**/*.h",
+            "src/**/*.h",
+            "src/**/*.hpp",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-Isrc/native/external/llvm-libunwind/include",
+        "-Isrc/native/external/llvm-libunwind/src",
+    ],
+    cxxopts = base_cxxopts() + ["-fno-exceptions"],
+    includes = ["include"],
+    local_defines = base_defines() + [
+        "_LIBUNWIND_IS_NATIVE_ONLY",
+        "_LIBUNWIND_HIDE_SYMBOLS",
+    ],
+)

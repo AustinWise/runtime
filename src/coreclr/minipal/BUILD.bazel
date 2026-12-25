@@ -1,0 +1,32 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "coreclrminipal",
+    srcs = select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "Unix/dn-safecrt.cpp",
+            "Unix/dn-stdio.cpp",
+            "Unix/dn-u16.cpp",
+            "Unix/doublemapping.cpp",
+            "Unix/execmemallocator.cpp",
+            "Unix/mapping.cpp",
+            "Unix/memory.cpp",
+            "mappingholders.cpp",
+            "//src/coreclr/runtime:unix/CLREventBase.cpp",
+        ],
+    }),
+    hdrs = glob(["**/*.h"]),
+    copts = base_copts(),
+    cxxopts = base_cxxopts(),
+    includes = ["."],
+    local_defines = base_defines(),
+    deps = [
+        "//src/coreclr/runtime:runtime_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)

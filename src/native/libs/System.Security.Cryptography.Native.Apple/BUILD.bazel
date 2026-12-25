@@ -1,0 +1,100 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+CRYPTO_DEFINES = base_defines() + [
+    "PALEXPORT=EXTERN_C",
+    "__APPLE_USE_RFC_3542",
+    "STATIC_LIBS_ONLY",
+]
+
+genrule(
+    name = "pal_swiftbindings_o",
+    srcs = ["pal_swiftbindings.swift"],
+    outs = ["pal_swiftbindings.o"],
+    cmd = (
+        "xcrun swiftc -emit-object -static -parse-as-library -enable-library-evolution " +
+        "-warnings-as-errors -gline-tables-only -Onone -runtime-compatibility-version none " +
+        "-Xfrontend -disable-autolink-library -Xfrontend swiftXPC " +
+        "-target arm64-apple-macosx14.0 $(location pal_swiftbindings.swift) -o $@"
+    ),
+    local = True,
+)
+
+objc_library(
+    name = "System.Security.Cryptography.Native.Apple.objc",
+    non_arc_srcs = select({
+        "//bazel:macos": ["pal_networkframework.m"],
+        "//conditions:default": [],
+    }),
+    hdrs = glob(["*.h"]),
+    copts = base_copts() + [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+    ],
+    defines = CRYPTO_DEFINES,
+    sdk_frameworks = [
+        "CoreFoundation",
+        "Foundation",
+        "Network",
+        "Security",
+    ],
+    deps = [
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)
+
+cc_library(
+    name = "System.Security.Cryptography.Native.Apple",
+    srcs = [
+        "entrypoints.c",
+        "pal_ecc.c",
+        "pal_hmac.c",
+        "pal_keyagree.c",
+        "pal_keychain_macos.c",
+        "pal_keyderivation.c",
+        "pal_random.c",
+        "pal_rsa.c",
+        "pal_sec.c",
+        "pal_seckey.c",
+        "pal_seckey_macos.c",
+        "pal_signverify.c",
+        "pal_ssl.c",
+        "pal_symmetric.c",
+        "pal_trust_macos.c",
+        "pal_x509.c",
+        "pal_x509_macos.c",
+        "pal_x509chain.c",
+    ] + select({
+        "//bazel:macos": [":pal_swiftbindings_o"],
+        "//conditions:default": [],
+    }),
+    hdrs = glob(["*.h"]),
+    conlyopts = [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+    ],
+    copts = base_copts() + ["-Isrc/native/libs/System.Security.Cryptography.Native.Apple"],
+    linkopts = select({
+        "//bazel:macos": [
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "Security",
+            "-framework",
+            "CryptoKit",
+        ],
+        "//conditions:default": [],
+    }),
+    local_defines = CRYPTO_DEFINES,
+    deps = [
+        ":System.Security.Cryptography.Native.Apple.objc",
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)

@@ -1,0 +1,121 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "config_h",
+    out = "generated/config.h",
+    template = "config.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_UNW_GET_ACCESSORS": "1",
+            "HAVE_GET_PROC_INFO_IN_RANGE": "1",
+        },
+        "//bazel:linux": {
+            "HAVE_PROCESS_VM_READV": "1",
+            "HAVE_UNW_GET_ACCESSORS": "1",
+            "HAVE_GET_PROC_INFO_IN_RANGE": "1",
+        },
+        "//conditions:default": {},
+    }),
+)
+
+cc_library(
+    name = "createdump_config",
+    hdrs = [":config_h"],
+    strip_include_prefix = "generated",
+)
+
+cc_library(
+    name = "createdump_static",
+    srcs = [
+        "crashinfo.cpp",
+        "crashreportwriter.cpp",
+        "createdumpmain.cpp",
+        "createdumpunix.cpp",
+        "datatarget.cpp",
+        "remoteunwind.cpp",
+        "shared/createdumpcore.cpp",
+        "shared/dumpname.cpp",
+        "shared/dumpwriter.cpp",
+        "shared/dumpwritermacho.cpp",
+        "shared/processinfo.cpp",
+        "threadinfo.cpp",
+    ] + select({
+        "//bazel:macos": [
+            "crashinfomac.cpp",
+            "threadinfomac.cpp",
+        ],
+        "//conditions:default": [],
+    }),
+    hdrs = glob(
+        [
+            "**/*.h",
+            "**/*.hpp",
+            "**/*.inl",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-Isrc/coreclr/debug/createdump",
+        "-Isrc/coreclr/debug/createdump/shared",
+        "-Isrc/coreclr/inc/llvm",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+        "UNW_REMOTE_ONLY",
+    ],
+    deps = [
+        ":createdump_config",
+        "//bazel:version_files",
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/debug/dbgutil",
+        "//src/coreclr/hosts:hosts_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/interpreter:interpreter_inc",
+        "//src/coreclr/md:md_inc",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/external/libunwind:libunwind_remote",
+        "//src/native/minipal",
+    ],
+)
+
+cc_binary(
+    name = "createdump",
+    srcs = [
+        "createdumppal.cpp",
+        "main.cpp",
+    ],
+    copts = base_copts() + [
+        "-Isrc/coreclr/debug/createdump",
+        "-Isrc/coreclr/debug/createdump/shared",
+        "-Isrc/coreclr/inc/llvm",
+    ],
+    cxxopts = base_cxxopts(),
+    linkopts = select({
+        "//bazel:macos": [
+            "-Wl,-rpath,@loader_path",
+            "-Wl,-headerpad_max_install_names",
+        ],
+        "//conditions:default": [],
+    }),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+        "UNW_REMOTE_ONLY",
+    ],
+    deps = [
+        ":createdump_static",
+        "//bazel:version_files",
+        "//src/coreclr/debug/dbgutil",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/inc:corguids",
+        "//src/native/minipal",
+    ],
+)

@@ -1,0 +1,20 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "contractconfiguration.h.in",
+    "contractdescriptorstub.c",
+    "contractpointerdata.cpp",
+    "datadescriptor.cpp",
+    "contract-descriptor.c.in",
+])
+
+cc_library(
+    name = "datadescriptor_inc",
+    hdrs = glob(
+        ["inc/**/*.h"],
+        allow_empty = True,
+    ),
+    includes = ["inc"],
+)

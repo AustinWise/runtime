@@ -1,0 +1,174 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_cxxopts", "base_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "pal_config_h",
+    out = "generated/config.h",
+    template = "config.h.in",
+    values = select({
+        "//bazel:osx_arm64": {
+            "HAVE_VM_FLAGS_SUPERPAGE_SIZE_ANY": "0",
+            "HAVE_MAP_HUGETLB": "0",
+            "HAVE_MACHINE_NPX_H": "0",
+            "HAVE_MACHINE_REG_H": "0",
+            "HAVE_PROCFS_H": "0",
+            "HAVE_SYS_TIME_H": "1",
+            "HAVE_PTHREAD_NP_H": "0",
+            "HAVE_SYS_MEMBARRIER_H": "0",
+            "HAVE_SYS_LWP_H": "0",
+            "HAVE_LWP_H": "0",
+            "HAVE_RUNETYPE_H": "1",
+            "HAVE_AUXV_HWCAP_H": "0",
+            "HAVE_SYS_PTRACE_H": "1",
+            "HAVE_SYS_UCONTEXT_H": "1",
+            "HAVE_SYS_MOUNT_H": "1",
+            "HAVE_UCONTEXT_H": "1",
+            "HAVE_GETAUXVAL": "0",
+            "HAVE_KQUEUE": "1",
+            "HAVE_FSYNC": "1",
+            "HAVE_FUTIMES": "1",
+            "HAVE_SYSCTL": "1",
+            "HAVE_SYSCONF": "1",
+            "HAVE_GMTIME_R": "1",
+            "HAVE_POLL": "1",
+            "HAVE_NON_LEGACY_STATFS": "1",
+            "HAVE_THREAD_SELF": "0",
+            "HAVE__LWP_SELF": "0",
+            "HAVE_MACH_THREADS": "1",
+            "HAVE_MACH_EXCEPTIONS": "1",
+            "HAVE_SIGALTSTACK": "1",
+            "HAVE_VM_ALLOCATE": "1",
+            "HAVE_VM_READ": "1",
+            "HAVE_SEMAPHORE_H": "1",
+            "HAVE_PIPE2": "0",
+            "HAVE_UNW_AARCH64_X19": "1",
+            "HAVE_PUBLIC_XSTATE_STRUCT": "0",
+            "HAVE__FPX_SW_BYTES_WITH_XSTATE_BV": "0",
+            "HAVE_BSD_REGS_T": "0",
+            "HAVE_PT_REGS": "0",
+            "HAVE_GREGSET_T": "0",
+            "HAVE___GREGSET_T": "0",
+            "HAVE_FPSTATE_GLIBC_RESERVED1": "0",
+            "HAVE_UCONTEXT_T": "1",
+            "SIZEOF_OFF_T": "8",
+            "HAVE_FPREGS_WITH_CW": "0",
+            "HAVE_INFTIM": "0",
+            "UNWIND_CONTEXT_IS_UCONTEXT_T": "0",
+            "HAVE_SCHED_GET_PRIORITY": "1",
+            "HAVE_PTHREAD_CONDATTR_SETCLOCK": "0",
+            "HAVE_PROCFS_CTL": "0",
+            "HAVE_PROCFS_STAT": "0",
+            "PAL_PTRACE": "ptrace((cmd), (pid), (caddr_t)(addr), (data))",
+            "HAVE_SCHED_OTHER_ASSIGNABLE": "1",
+            "SET_SCHEDPARAM_NEEDS_PRIVS": "0",
+        },
+        "//conditions:default": {
+            "SIZEOF_OFF_T": "8",
+        },
+    }),
+)
+
+cc_library(
+    name = "pal_config",
+    hdrs = [":pal_config_h"],
+    strip_include_prefix = "generated",
+)
+
+PAL_COMMON_SRCS = [
+    "com/guid.cpp",
+    "debug/debug.cpp",
+    "exception/seh.cpp",
+    "exception/signal.cpp",
+    "handlemgr/handleapi.cpp",
+    "handlemgr/handlemgr.cpp",
+    "init/pal.cpp",
+    "init/sxs.cpp",
+    "loader/module.cpp",
+    "misc/dbgmsg.cpp",
+    "misc/error.cpp",
+    "misc/utils.cpp",
+    "objmgr/listedobject.cpp",
+    "objmgr/listedobjectmanager.cpp",
+    "objmgr/palobjbase.cpp",
+    "thread/context.cpp",
+    "thread/process.cpp",
+    "thread/thread.cpp",
+    "thread/threadsusp.cpp",
+    "//src/coreclr/runtime:unix/CreateDumpLauncher.cpp",
+]
+
+PAL_MACOS_SRCS = [
+    "exception/machexception.cpp",
+    "exception/machmessage.cpp",
+]
+
+PAL_ARM64_ASM_SRCS = [
+    "arch/arm64/context.S",
+    "arch/arm64/context2.S",
+    "arch/arm64/debugbreak.S",
+    "arch/arm64/dispatchexceptionwrapper.S",
+    "arch/arm64/exceptionhelper.S",
+]
+
+cc_library(
+    name = "coreclrpal",
+    srcs = PAL_COMMON_SRCS + select({
+        "//bazel:macos": PAL_MACOS_SRCS,
+        "//conditions:default": [],
+    }) + select({
+        "//bazel:arm64": PAL_ARM64_ASM_SRCS,
+        "//conditions:default": [],
+    }),
+    hdrs = glob(
+        [
+            "**/*.h",
+            "**/*.hpp",
+            "**/*.inl",
+            "**/*.inc",
+        ],
+        allow_empty = True,
+    ),
+    textual_hdrs = ["exception/seh-unwind.cpp"],
+    conlyopts = base_conlyopts(),
+    copts = base_copts() + [
+        "-Isrc/coreclr/pal/src",
+        "-Isrc/coreclr/pal/src/include",
+    ],
+    cxxopts = base_cxxopts(),
+    includes = ["include"],
+    linkopts = select({
+        "//bazel:macos": [
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "CoreServices",
+            "-framework",
+            "Security",
+            "-framework",
+            "System",
+        ],
+        "//conditions:default": [
+            "-lpthread",
+            "-ldl",
+        ],
+    }),
+    local_defines = base_defines() + [
+        "CORECLR",
+        "FEATURE_USE_SYSTEM_LIBUNWIND",
+        "LP64COMPATIBLE",
+        "PIC",
+        "__STDC_FORMAT_MACROS",
+    ],
+    deps = [
+        ":pal_config",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/pal:pal_headers",
+        "//src/coreclr/runtime:runtime_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)

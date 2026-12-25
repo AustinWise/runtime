@@ -1,0 +1,90 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "event_data_gen")
+
+package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "clr_inc_files",
+    srcs = glob(
+        [
+            "**/*.h",
+            "**/*.hpp",
+            "**/*.inl",
+            "**/*.inc",
+            "**/*.def",
+            "**/*.rc",
+            "mpl/*",
+        ],
+        allow_empty = True,
+    ),
+)
+
+cc_library(
+    name = "clr_inc_headers",
+    hdrs = [":clr_inc_files"],
+    includes = ["."],
+    textual_hdrs = glob(["*.cpp"]),
+    deps = [
+        "//src/native/corehost:corehost_headers",
+    ],
+)
+
+event_data_gen(
+    name = "coreclr_event_data",
+    exclusions = "//src/coreclr/vm:ClrEtwAllMeta.lst",
+    flavor = "coreclr",
+    manifest = "//src/coreclr/vm:ClrEtwAll.man",
+    outs = [
+        "clretwallmain.h",
+        "clreventpipewriteevents.h",
+        "clrproviders.h",
+        "clrxplatevents.h",
+        "etmdummy.h",
+        "eventpipe/dotnetruntime.cpp",
+        "eventpipe/dotnetruntimeprivate.cpp",
+        "eventpipe/dotnetruntimerundown.cpp",
+        "eventpipe/dotnetruntimestress.cpp",
+        "eventpipe/eventpipehelpers.cpp",
+    ],
+    provider = "none",
+)
+
+cc_library(
+    name = "eventing_headers",
+    hdrs = [
+        ":clretwallmain.h",
+        ":clreventpipewriteevents.h",
+        ":clrproviders.h",
+        ":clrxplatevents.h",
+        ":etmdummy.h",
+    ],
+    includes = ["."],
+)
+
+filegroup(
+    name = "coreclr_eventpipe_gen_srcs",
+    srcs = [
+        ":eventpipe/dotnetruntime.cpp",
+        ":eventpipe/dotnetruntimeprivate.cpp",
+        ":eventpipe/dotnetruntimerundown.cpp",
+        ":eventpipe/dotnetruntimestress.cpp",
+        ":eventpipe/eventpipehelpers.cpp",
+    ],
+)
+
+cc_library(
+    name = "corguids",
+    srcs = ["//src/coreclr/pal:corguids_srcs"],
+    copts = base_copts(),
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "_MIDL_USE_GUIDDEF_",
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        ":clr_inc_headers",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+    ],
+    alwayslink = True,
+)

@@ -197,6 +197,19 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//bazel:icu.bzl%icu_ext": {
+      "general": {
+        "bzlTransitiveDigest": "izOjS02fwzeoFPj4WP1Xbacd7jfxBZ3v+BQBOvdmgsg=",
+        "usagesDigest": "Iws3qAgMroxjCX2jz0G639lpIVZverbjV9WntGzfqCs=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "local_icu": {
+            "repoRuleId": "@@//bazel:icu.bzl%local_icu",
+            "attributes": {}
+          }
+        }
+      }
+    },
     "@@rules_kotlin+//src/main/starlark/core/repositories:bzlmod_setup.bzl%rules_kotlin_extensions": {
       "general": {
         "bzlTransitiveDigest": "WDuVCwqV73DvcHB5Of+02lhUZgPxr9MqtpvMRyUi0eQ=",

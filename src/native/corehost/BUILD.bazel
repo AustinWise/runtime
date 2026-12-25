@@ -1,0 +1,251 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_cxxopts", "base_defines", "generate_exports")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "corehost_headers",
+    hdrs = glob(
+        ["**/*.h"],
+        allow_empty = True,
+    ),
+    include_prefix = "corehost",
+)
+
+configure_header(
+    name = "configure_h",
+    out = "generated/corehost/configure.h",
+    template = "configure.h.in",
+    values = select({
+        "//bazel:osx_arm64": {
+            "REPO_COMMIT_HASH": "0000000000000000000000000000000000000000",
+            "FALLBACK_HOST_OS": "osx",
+            "CURRENT_OS_NAME": "darwin",
+            "CURRENT_ARCH_NAME": "arm64",
+            "CURRENT_ARCH_NAME_UPPER": "ARM64",
+        },
+        "//bazel:linux_x86_64": {
+            "REPO_COMMIT_HASH": "0000000000000000000000000000000000000000",
+            "FALLBACK_HOST_OS": "linux",
+            "CURRENT_OS_NAME": "linux",
+            "CURRENT_ARCH_NAME": "x64",
+            "CURRENT_ARCH_NAME_UPPER": "X64",
+        },
+        "//conditions:default": {
+            "REPO_COMMIT_HASH": "0000000000000000000000000000000000000000",
+            "FALLBACK_HOST_OS": "unix",
+            "CURRENT_OS_NAME": "unix",
+            "CURRENT_ARCH_NAME": "arm64",
+            "CURRENT_ARCH_NAME_UPPER": "ARM64",
+        },
+    }),
+)
+
+configure_header(
+    name = "hostmisc_config_h",
+    out = "generated_hostmisc/config.h",
+    template = "hostmisc/config.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_DIRENT_D_TYPE": "1",
+            "HAVE_GETAUXVAL": "0",
+        },
+        "//bazel:linux": {
+            "HAVE_DIRENT_D_TYPE": "1",
+            "HAVE_GETAUXVAL": "1",
+        },
+        "//conditions:default": {
+            "HAVE_DIRENT_D_TYPE": "1",
+            "HAVE_GETAUXVAL": "0",
+        },
+    }),
+)
+
+cc_library(
+    name = "corehost_gen_headers",
+    hdrs = [
+        ":configure_h",
+        ":hostmisc_config_h",
+    ],
+    includes = [
+        "generated",
+        "generated/corehost",
+        "generated_hostmisc",
+    ],
+)
+
+COREHOST_DEFINES = base_defines() + [
+    "CORECLR_EMBEDDED",
+    "FEATURE_APPHOST=1",
+    "FEATURE_STATICALLY_LINKED",
+    "FEATURE_STATIC_CREATEDUMP",
+    "FEATURE_STATIC_HOST=1",
+    "NATIVE_LIBS_EMBEDDED",
+    "RAPIDJSON_HAS_CXX17",
+    "__STDC_FORMAT_MACROS",
+]
+
+COREHOST_HDRS = glob(
+    [
+        "**/*.h",
+        "**/*.hpp",
+        "**/*.inl",
+    ],
+    allow_empty = True,
+)
+
+cc_library(
+    name = "hostmisc",
+    srcs = [
+        "fxr/fx_ver.cpp",
+        "hostmisc/fx_ver.c",
+        "hostmisc/pal.unix.c",
+        "hostmisc/pal.unix.cpp",
+        "hostmisc/trace.c",
+        "hostmisc/utils.c",
+        "hostmisc/utils.cpp",
+    ],
+    hdrs = COREHOST_HDRS,
+    conlyopts = base_conlyopts(),
+    copts = base_copts() + [
+        "-iquote",
+        "src/native/corehost/hostmisc",
+        "-iquote",
+        "src/native/corehost",
+        "-Isrc/native/corehost",
+        "-Isrc/native/corehost/hostmisc",
+        "-Isrc/native/corehost/fxr",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = COREHOST_DEFINES,
+    deps = [
+        ":corehost_gen_headers",
+        "//bazel:version_files",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)
+
+generate_exports(
+    name = "singlefilehost_exports",
+    out = "singlefilehost.exports",
+    src = "apphost/static/singlefilehost_unixexports.src",
+)
+
+cc_binary(
+    name = "singlefilehost",
+    srcs = [
+        "apphost/apphost.c",
+        "apphost/bundle_marker.c",
+        "apphost/static/apphost_hostfxr_resolver.cpp",
+        "apphost/static/hostpolicy_resolver.cpp",
+        "bundle/dir_utils.cpp",
+        "bundle/extractor.cpp",
+        "bundle/file_entry.cpp",
+        "bundle/header.cpp",
+        "bundle/info.cpp",
+        "bundle/manifest.cpp",
+        "bundle/reader.cpp",
+        "bundle/runner.cpp",
+        "fx_definition.cpp",
+        "fx_reference.cpp",
+        "fxr/command_line.cpp",
+        "fxr/corehost_init.cpp",
+        "fxr/framework_info.cpp",
+        "fxr/fx_muxer.cpp",
+        "fxr/fx_resolver.cpp",
+        "fxr/fx_resolver.messages.cpp",
+        "fxr/host_context.cpp",
+        "fxr/hostfxr.cpp",
+        "fxr/install_info.cpp",
+        "fxr/sdk_info.cpp",
+        "fxr/sdk_resolver.cpp",
+        "host_startup_info.cpp",
+        "hostpolicy/args.cpp",
+        "hostpolicy/breadcrumbs.cpp",
+        "hostpolicy/coreclr.cpp",
+        "hostpolicy/deps_entry.cpp",
+        "hostpolicy/deps_format.cpp",
+        "hostpolicy/deps_resolver.cpp",
+        "hostpolicy/hostpolicy.cpp",
+        "hostpolicy/hostpolicy_context.cpp",
+        "hostpolicy/hostpolicy_init.cpp",
+        "hostpolicy/shared_store.cpp",
+        "hostpolicy/static/coreclr_resolver.cpp",
+        "hostpolicy/version.cpp",
+        "json_parser.cpp",
+        "roll_forward_option.cpp",
+        "runtime_config.cpp",
+        "version_compatibility_range.cpp",
+    ],
+    additional_linker_inputs = [":singlefilehost_exports"],
+    conlyopts = base_conlyopts(),
+    copts = base_copts() + [
+        "-iquote",
+        "src/native/corehost/hostmisc",
+        "-iquote",
+        "src/native/corehost",
+        "-Isrc/native/corehost",
+        "-Isrc/native/corehost/apphost",
+        "-Isrc/native/corehost/apphost/static",
+        "-Isrc/native/corehost/bundle",
+        "-Isrc/native/corehost/fxr",
+        "-Isrc/native/corehost/hostmisc",
+        "-Isrc/native/corehost/hostpolicy",
+    ],
+    cxxopts = base_cxxopts(),
+    linkopts = select({
+        "//bazel:macos": [
+            "-Wl,-search_paths_first",
+            "-Wl,-headerpad_max_install_names",
+            "-Wl,-exported_symbols_list,$(location :singlefilehost_exports)",
+            "-Wl,-u,_DotNetRuntimeInfo",
+            "-Wl,-u,_g_dacTable",
+            "-Wl,-u,_MetaDataGetDispenser",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "CoreServices",
+            "-framework",
+            "Security",
+            "-framework",
+            "GSS",
+            "-framework",
+            "CryptoKit",
+            "-framework",
+            "Network",
+            "-framework",
+            "System",
+            "-lm",
+        ],
+        "//conditions:default": [
+            "-lpthread",
+            "-ldl",
+            "-lm",
+        ],
+    }),
+    local_defines = COREHOST_DEFINES + [
+        "singlefilehost_EXPORTS",
+    ],
+    deps = [
+        ":corehost_gen_headers",
+        ":hostmisc",
+        "//bazel:version_files",
+        "//src/coreclr/debug/createdump:createdump_static",
+        "//src/coreclr/debug/dbgutil",
+        "//src/coreclr/debug/runtimeinfo",
+        "//src/coreclr/dlls/mscoree/coreclr:coreclr_static",
+        "//src/native:native_inc",
+        "//src/native/external/rapidjson",
+        "//src/native/libs/System.Globalization.Native",
+        "//src/native/libs/System.IO.Compression.Native",
+        "//src/native/libs/System.Native",
+        "//src/native/libs/System.Net.Security.Native",
+        "//src/native/libs/System.Security.Cryptography.Native.Apple",
+        "//src/native/minipal",
+    ],
+)

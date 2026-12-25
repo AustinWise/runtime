@@ -1,0 +1,57 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "config_h",
+    out = "generated/config.h",
+    template = "config.h.in",
+    values = select({
+        "//bazel:windows": {"HAVE_UCONTEXT_H": "0"},
+        "//conditions:default": {"HAVE_UCONTEXT_H": "1"},
+    }),
+)
+
+cc_library(
+    name = "crashreport_headers",
+    hdrs = glob(
+        ["**/*.h"],
+        allow_empty = True,
+    ) + [":config_h"],
+    includes = [
+        ".",
+        "generated",
+    ],
+)
+
+cc_library(
+    name = "inproccrashreporter",
+    srcs = [
+        "crashreportstringutils.cpp",
+        "inproccrashreporter.cpp",
+        "inproccrashreportlifecycle.cpp",
+        "inproccrashreportwatchdog.cpp",
+        "signalsafeconsolewriter.cpp",
+        "signalsafeformatter.cpp",
+        "signalsafejsonwriter.cpp",
+    ],
+    copts = base_copts() + ["-Isrc/coreclr/debug/crashreport"],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        ":crashreport_headers",
+        "//bazel:version_files",
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/pal:pal_headers",
+        "//src/coreclr/pal/src:coreclrpal",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+    alwayslink = True,
+)

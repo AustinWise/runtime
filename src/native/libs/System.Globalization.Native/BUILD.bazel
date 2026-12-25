@@ -1,0 +1,106 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "config_h",
+    out = "generated/config.h",
+    template = "config.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_UDAT_STANDALONE_SHORTER_WEEKDAYS": "1",
+            "HAVE_UCOL_CLONE": "1",
+        },
+        "//conditions:default": {
+            "HAVE_UDAT_STANDALONE_SHORTER_WEEKDAYS": "1",
+            "HAVE_UCOL_CLONE": "1",
+        },
+    }),
+)
+
+cc_library(
+    name = "glob_config",
+    hdrs = [":config_h"],
+    strip_include_prefix = "generated",
+)
+
+GLOB_DEFINES = base_defines() + [
+    "PALEXPORT=EXTERN_C",
+    "U_DISABLE_RENAMING",
+    "__APPLE_USE_RFC_3542",
+] + select({
+    "//bazel:macos": [
+        'OSX_ICU_LIBRARY_PATH=\\"/usr/lib/libicucore.dylib\\"',
+    ],
+    "//conditions:default": [],
+})
+
+objc_library(
+    name = "System.Globalization.Native.objc",
+    srcs = select({
+        "//bazel:macos": [
+            "pal_calendarData.m",
+            "pal_casing.m",
+            "pal_collation.m",
+            "pal_locale.m",
+            "pal_normalization.m",
+            "pal_timeZoneInfo.m",
+        ],
+        "//conditions:default": [],
+    }),
+    hdrs = glob(["*.h"]),
+    copts = base_copts() + [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+        "-fobjc-arc",
+    ],
+    defines = GLOB_DEFINES,
+    sdk_frameworks = [
+        "CoreFoundation",
+        "Foundation",
+    ],
+    deps = [
+        ":glob_config",
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+        "@local_icu//:icu_headers",
+    ],
+)
+
+cc_library(
+    name = "System.Globalization.Native",
+    srcs = [
+        "entrypoints.c",
+        "pal_calendarData.c",
+        "pal_casing.c",
+        "pal_collation.c",
+        "pal_common.c",
+        "pal_icushim.c",
+        "pal_idna.c",
+        "pal_locale.c",
+        "pal_localeNumberData.c",
+        "pal_localeStringData.c",
+        "pal_normalization.c",
+        "pal_timeZoneInfo.c",
+    ],
+    hdrs = glob(["*.h"]),
+    conlyopts = [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+    ],
+    copts = base_copts(),
+    includes = ["."],
+    local_defines = GLOB_DEFINES,
+    deps = [
+        ":System.Globalization.Native.objc",
+        ":glob_config",
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+        "@local_icu//:icu_headers",
+    ],
+)

@@ -1,0 +1,57 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+genrule(
+    name = "ds_ipc_pal_socket_cpp",
+    srcs = ["//src/native/eventpipe:dn_diagnosticserver_pal_srcs"],
+    outs = ["ds_ipc_pal_socket_wrapper.cpp"],
+    cmd = 'echo \'#include "src/native/eventpipe/ds-ipc-pal-socket.c"\' > $@',
+)
+
+cc_library(
+    name = "debug-pal",
+    srcs = select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "unix/processdescriptor.cpp",
+            "unix/twowaypipe.cpp",
+            "unix/wait.cpp",
+            ":ds_ipc_pal_socket_cpp",
+        ],
+    }),
+    hdrs = glob(
+        [
+            "**/*.h",
+            "**/*.hpp",
+            "**/*.inl",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-Isrc/coreclr/debug/debug-pal",
+        "-Isrc/coreclr/debug/debug-pal/unix",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + [
+        "FEATURE_CORECLR",
+        "FEATURE_PERFTRACING",
+        "FEATURE_PERFTRACING_STANDALONE_PAL",
+        "HAVE_PIPE2=0",
+        "PAL_IMPLEMENTATION",
+        "_POSIX_C_SOURCE=200809L",
+        "__STDC_FORMAT_MACROS",
+    ],
+    textual_hdrs = ["//src/native/eventpipe:dn_diagnosticserver_pal_srcs"],
+    deps = [
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/containers:dn-containers",
+        "//src/native/eventpipe:eventpipe_headers",
+        "//src/native/minipal",
+    ],
+    alwayslink = True,
+)

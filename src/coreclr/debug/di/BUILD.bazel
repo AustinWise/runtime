@@ -1,0 +1,113 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+CORDBDI_SRCS = [
+    "breakpoint.cpp",
+    "cordb.cpp",
+    "cordbregisterset.cpp",
+    "dbgtransportmanager.cpp",
+    "divalue.cpp",
+    "hash.cpp",
+    "module.cpp",
+    "platformspecific.cpp",
+    "process.cpp",
+    "rsappdomain.cpp",
+    "rsassembly.cpp",
+    "rsclass.cpp",
+    "rsfunction.cpp",
+    "rsmain.cpp",
+    "rsregsetcommon.cpp",
+    "rsstackwalk.cpp",
+    "rsthread.cpp",
+    "rstype.cpp",
+    "shared.cpp",
+    "shimcallback.cpp",
+    "shimdatatarget.cpp",
+    "shimevents.cpp",
+    "shimprocess.cpp",
+    "shimstackwalk.cpp",
+    "valuehome.cpp",
+]
+
+CORDBDI_HDRS = glob(
+    [
+        "**/*.h",
+        "**/*.hpp",
+        "**/*.inl",
+    ],
+    allow_empty = True,
+)
+
+CORDBDI_DEPS = [
+    "//bazel:version_files",
+    "//src/coreclr/debug:debug_inc",
+    "//src/coreclr/debug/daccess:daccess_headers",
+    "//src/coreclr/debug/dbgutil",
+    "//src/coreclr/debug/debug-pal",
+    "//src/coreclr/debug/ee:cordbee_headers",
+    "//src/coreclr/debug/shared:debug_shared_headers",
+    "//src/coreclr/hosts:hosts_inc",
+    "//src/coreclr/inc:clr_inc_headers",
+    "//src/coreclr/inc:eventing_headers",
+    "//src/coreclr/interpreter:interpreter_inc",
+    "//src/coreclr/md:md_inc",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/coreclr/nativeresources:nativeresourcestring",
+    "//src/coreclr/pal:pal_headers",
+    "//src/coreclr/runtime:runtime_headers",
+    "//src/native:native_inc",
+    "//src/native/minipal",
+]
+
+cc_library(
+    name = "cordbdi",
+    srcs = CORDBDI_SRCS,
+    hdrs = CORDBDI_HDRS,
+    textual_hdrs = glob(["**/*.cpp"], exclude = CORDBDI_SRCS),
+    copts = base_copts() + [
+        "-Wno-format",
+        "-Wno-inconsistent-missing-override",
+        "-iquote",
+        "src/coreclr/debug/di",
+        "-Isrc/coreclr/debug/di",
+    ],
+    cxxopts = base_cxxopts() + [
+        "-include",
+        "src/coreclr/debug/di/stdafx.h",
+    ],
+    local_defines = base_defines() + clr_feature_defines() + [
+        "DBI_COMPILE",
+        "FEATURE_METADATA_LOAD_TRUSTED_IMAGES",
+        "FEATURE_NO_HOST",
+        "PROFILING_SUPPORTED",
+    ],
+    deps = CORDBDI_DEPS,
+)
+
+cc_library(
+    name = "cordbdi_universal",
+    srcs = CORDBDI_SRCS,
+    hdrs = CORDBDI_HDRS,
+    textual_hdrs = glob(["**/*.cpp"], exclude = CORDBDI_SRCS),
+    copts = base_copts() + [
+        "-Wno-format",
+        "-Wno-inconsistent-missing-override",
+        "-iquote",
+        "src/coreclr/debug/di",
+        "-Isrc/coreclr/debug/di",
+    ],
+    cxxopts = base_cxxopts() + [
+        "-include",
+        "src/coreclr/debug/di/stdafx.h",
+    ],
+    local_defines = base_defines() + clr_feature_defines() + [
+        "DBI_COMPILE",
+        "FEATURE_METADATA_LOAD_TRUSTED_IMAGES",
+        "FEATURE_NO_HOST",
+        "MSCORDBI_LINKS_PRIVATE_PAL",
+        "PROFILING_SUPPORTED",
+    ],
+    deps = CORDBDI_DEPS,
+)

@@ -1,0 +1,34 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "System.IO.Compression.Native",
+    srcs = [
+        "entrypoints.c",
+        "pal_zlib.c",
+    ],
+    hdrs = glob(["*.h"]),
+    conlyopts = [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+    ],
+    copts = base_copts() + ["-Isrc/native/libs/System.IO.Compression.Native"],
+    includes = ["."],
+    local_defines = base_defines() + [
+        "PALEXPORT=EXTERN_C",
+        "__APPLE_USE_RFC_3542",
+        "STATIC_LIBS_ONLY",
+    ],
+    deps = [
+        "//src/native:native_inc",
+        "//src/native/external/brotli:brotlicommon",
+        "//src/native/external/brotli:brotlidec",
+        "//src/native/external/brotli:brotlienc",
+        "//src/native/external/zlib-ng:z",
+        "//src/native/external/zstd",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)

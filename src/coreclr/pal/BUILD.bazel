@@ -1,0 +1,63 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "pal_prebuilt_inc_files",
+    srcs = glob(
+        [
+            "prebuilt/inc/**/*.h",
+            "prebuilt/inc/**/*.inl",
+            "prebuilt/inc/**/*.rc",
+            "prebuilt/corerror/**/*.rc",
+        ],
+        allow_empty = True,
+    ),
+)
+
+cc_library(
+    name = "pal_prebuilt_inc",
+    hdrs = [":pal_prebuilt_inc_files"],
+    includes = ["prebuilt/inc"],
+)
+
+filegroup(
+    name = "pal_inc_files",
+    srcs = glob(
+        [
+            "inc/**/*.h",
+            "inc/**/*.inl",
+            "inc/**/*.inc",
+        ],
+        allow_empty = True,
+    ),
+)
+
+cc_library(
+    name = "pal_headers",
+    hdrs = [":pal_inc_files"],
+    includes = [
+        "inc",
+        "inc/rt",
+    ],
+    deps = [
+        ":pal_prebuilt_inc",
+        "//src/coreclr/runtime:runtime_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)
+
+filegroup(
+    name = "corguids_srcs",
+    srcs = [
+        "prebuilt/idl/clrdata_i.cpp",
+        "prebuilt/idl/clrinternal_i.cpp",
+        "prebuilt/idl/cordebug_i.cpp",
+        "prebuilt/idl/corprof_i.cpp",
+        "prebuilt/idl/corsym_i.cpp",
+        "prebuilt/idl/dacdbi_i.cpp",
+        "prebuilt/idl/sospriv_i.cpp",
+        "prebuilt/idl/xclrdata_i.cpp",
+        "prebuilt/idl/xcordebug_i.cpp",
+    ],
+)

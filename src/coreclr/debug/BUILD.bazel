@@ -1,0 +1,22 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "debug_inc",
+    hdrs = glob(
+        [
+            "inc/**/*.h",
+            "inc/**/*.inl",
+        ],
+        allow_empty = True,
+    ),
+    includes = [
+        "inc",
+        "inc/dump",
+    ] + select({
+        "//bazel:arm64": ["inc/arm64"],
+        "//bazel:x86_64": ["inc/amd64"],
+        "//conditions:default": [],
+    }),
+)

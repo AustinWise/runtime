@@ -1,0 +1,65 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "jithost.cpp",
+])
+
+cc_library(
+    name = "jitinterface_headers",
+    hdrs = glob(
+        [
+            "*.h",
+            "*.inl",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["."],
+)
+
+cc_library(
+    name = "jitinterface_arm64_lib",
+    srcs = [
+        "corinfoexception.cpp",
+        "jithost.cpp",
+        "jitinterface.cpp",
+        "jitwrapper.cpp",
+    ],
+    hdrs = glob(
+        [
+            "*.h",
+            "*.inl",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + ["-Isrc/coreclr/tools/aot/jitinterface"],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + [
+        "jitinterface_arm64_EXPORTS",
+    ],
+    deps = [
+        "//bazel:version_files",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+    alwayslink = True,
+)
+
+cc_binary(
+    name = "libjitinterface_arm64.dylib",
+    linkopts = select({
+        "//bazel:macos": ["-Wl,-headerpad_max_install_names"],
+        "//conditions:default": [],
+    }),
+    linkshared = True,
+    deps = [
+        ":jitinterface_arm64_lib",
+        "//bazel:version_files",
+        "//src/native/minipal",
+    ],
+)

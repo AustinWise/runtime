@@ -1,0 +1,44 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "dbgutil",
+    srcs = [
+        "dbgutil.cpp",
+        "elfreader.cpp",
+        "machoreader.cpp",
+        "symbol.cpp",
+    ],
+    hdrs = glob(
+        [
+            "*.h",
+            "*.hpp",
+            "*.inl",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-Isrc/coreclr/debug/dbgutil",
+        "-Isrc/coreclr/inc/llvm",
+    ],
+    cxxopts = base_cxxopts(),
+    includes = ["."],
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        "//bazel:version_files",
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/hosts:hosts_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/interpreter:interpreter_inc",
+        "//src/coreclr/md:md_inc",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+)

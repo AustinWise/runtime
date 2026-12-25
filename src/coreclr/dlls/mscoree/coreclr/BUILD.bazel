@@ -1,0 +1,115 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports")
+
+package(default_visibility = ["//visibility:public"])
+
+generate_exports(
+    name = "coreclr_exports",
+    out = "coreclr.exports",
+    src = "//src/coreclr/dlls/mscoree:mscorwks_unixexports.src",
+)
+
+cc_library(
+    name = "coreclr_entry",
+    srcs = [
+        "//src/coreclr/dlls/mscoree:exports.cpp",
+        "//src/coreclr/dlls/mscoree:mscoree.cpp",
+    ],
+    copts = base_copts() + [
+        "-Isrc/coreclr/dlls/mscoree",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "FX_VER_INTERNALNAME_STR=CoreCLR.dll",
+        "PROFILING_SUPPORTED",
+        "coreclr_EXPORTS",
+    ],
+    deps = [
+        "//bazel:version_files",
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/dlls/mscoree:mscoree_headers",
+        "//src/coreclr/hosts:hosts_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/inc:eventing_headers",
+        "//src/coreclr/interpreter:interpreter_inc",
+        "//src/coreclr/md:md_inc",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal:pal_headers",
+        "//src/coreclr/vm:vm_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+    alwayslink = True,
+)
+
+CORECLR_DEPS = [
+    ":coreclr_entry",
+    "//bazel:version_files",
+    "//src/coreclr/binder:v3binder",
+    "//src/coreclr/debug/crashreport:inproccrashreporter",
+    "//src/coreclr/debug/debug-pal",
+    "//src/coreclr/debug/ee:cordbee_wks",
+    "//src/coreclr/dlls/mscorrc",
+    "//src/coreclr/gc:gc_pal",
+    "//src/coreclr/gc:gc_vxsort",
+    "//src/coreclr/inc:corguids",
+    "//src/coreclr/interop",
+    "//src/coreclr/md/compiler:mdcompiler_wks",
+    "//src/coreclr/md/enc:mdruntimerw_wks",
+    "//src/coreclr/md/runtime:mdruntime_wks",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/coreclr/nativeresources:nativeresourcestring",
+    "//src/coreclr/pal/src:coreclrpal",
+    "//src/coreclr/unwinder:unwinder_wks",
+    "//src/coreclr/utilcode",
+    "//src/coreclr/vm:cdac_contract_descriptor",
+    "//src/coreclr/vm:cee_wks",
+    "//src/coreclr/vm:cee_wks_core",
+    "//src/coreclr/vm:eventpipe_gen_objs",
+    "//src/coreclr/vm:eventpipe_objs",
+    "//src/coreclr/vm:gc_svr_descriptor",
+    "//src/coreclr/vm:gc_wks_descriptor",
+    "//src/coreclr/vm:vm_gc_svr",
+    "//src/coreclr/vm:vm_gc_wks",
+    "//src/native/containers:dn-containers",
+    "//src/native/libs/System.Globalization.Native",
+    "//src/native/minipal",
+]
+
+cc_library(
+    name = "coreclr_static",
+    deps = CORECLR_DEPS,
+)
+
+cc_binary(
+    name = "libcoreclr.dylib",
+    additional_linker_inputs = [":coreclr_exports"],
+    linkopts = select({
+        "//bazel:macos": [
+            "-Wl,-headerpad_max_install_names",
+            "-Wl,-exported_symbols_list,$(location :coreclr_exports)",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "CoreServices",
+            "-framework",
+            "Security",
+            "-framework",
+            "System",
+            "-lm",
+        ],
+        "//bazel:linux": [
+            "-Wl,-Bsymbolic",
+            "-lpthread",
+            "-ldl",
+            "-lm",
+        ],
+        "//conditions:default": [],
+    }),
+    linkshared = True,
+    deps = CORECLR_DEPS,
+)

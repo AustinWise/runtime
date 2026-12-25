@@ -1,1 +1,11 @@
+module(
+    name = "dotnet_runtime",
+    version = "0.0.0",
+)
+
+bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "platforms", version = "1.0.0")
 bazel_dep(name = "rules_cc", version = "0.2.31")
+
+icu_ext = use_extension("//bazel:icu.bzl", "icu_ext")
+use_repo(icu_ext, "local_icu")

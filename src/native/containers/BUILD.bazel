@@ -1,0 +1,60 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "dn_config_h",
+    out = "dn-config.h",
+    template = "dn-config.h.in",
+    values = {},
+)
+
+cc_library(
+    name = "dn_config",
+    hdrs = [":dn_config_h"],
+    includes = ["."],
+)
+
+CONTAINERS_SRCS = [
+    "dn-allocator.c",
+    "dn-fwd-list.c",
+    "dn-list.c",
+    "dn-queue.c",
+    "dn-simdhash.c",
+    "dn-simdhash-ght-compatible.c",
+    "dn-simdhash-ptr-ptr.c",
+    "dn-simdhash-ptrpair-ptr.c",
+    "dn-simdhash-string-ptr.c",
+    "dn-simdhash-u32-ptr.c",
+    "dn-simdhash-utils.c",
+    "dn-umap.c",
+    "dn-vector.c",
+]
+
+CONTAINERS_HDRS = glob(["*.h", "*.inc"])
+
+cc_library(
+    name = "dn-containers",
+    srcs = CONTAINERS_SRCS,
+    hdrs = CONTAINERS_HDRS,
+    conlyopts = base_conlyopts(),
+    copts = base_copts(),
+    includes = ["."],
+    linkopts = select({
+        "//bazel:windows": [],
+        "//conditions:default": ["-lm"],
+    }),
+    local_defines = base_defines(),
+    deps = [
+        ":dn_config",
+        "//src/native:native_inc",
+        "//src/native/minipal:minipal_headers",
+    ],
+)
+
+alias(
+    name = "dn-containers-no-lto",
+    actual = ":dn-containers",
+)

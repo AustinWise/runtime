@@ -1,0 +1,28 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "bootstrapperdll",
+    srcs = ["main.cpp"],
+    hdrs = glob(
+        ["**/*.h"],
+        allow_empty = True,
+    ),
+    copts = base_copts() + ["-Isrc/coreclr/nativeaot/Bootstrap/base"],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + [
+        "FEATURE_JAVAMARSHAL",
+        "FEATURE_OBJCMARSHAL",
+        "NATIVEAOT_DLL",
+    ],
+    deps = [
+        "//src/native:native_inc",
+        "//src/native/minipal:minipal_headers",
+    ],
+)
+
+cc_library(
+    name = "stdc++compat",
+)

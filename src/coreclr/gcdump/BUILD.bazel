@@ -1,0 +1,24 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "gcdump.cpp",
+    "i386/gcdumpx86.cpp",
+])
+
+cc_library(
+    name = "gcdump_headers",
+    hdrs = glob(
+        [
+            "**/*.h",
+            "**/*.inl",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["."],
+    textual_hdrs = glob(
+        ["**/*.cpp"],
+        allow_empty = True,
+    ),
+)

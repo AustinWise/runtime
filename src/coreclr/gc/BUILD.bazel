@@ -1,0 +1,379 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "cdac_descriptor", "clr_feature_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "config_gc_h",
+    out = "generated/config.gc.h",
+    template = "unix/config.gc.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_SYS_TIME_H": "1",
+            "HAVE_SYS_MMAN_H": "1",
+            "HAVE_SYS_MEMBARRIER_H": "0",
+            "HAVE_PTHREAD_GETTHREADID_NP": "0",
+            "HAVE_VM_FLAGS_SUPERPAGE_SIZE_ANY": "0",
+            "HAVE_MAP_HUGETLB": "0",
+            "HAVE_SCHED_GETCPU": "0",
+            "HAVE_PTHREAD_CPU_NUMBER_NP": "1",
+            "HAVE_VM_ALLOCATE": "1",
+            "HAVE_SWAPCTL": "0",
+            "HAVE_SYSCTLBYNAME": "1",
+            "HAVE_PTHREAD_CONDATTR_SETCLOCK": "0",
+            "HAVE_CLOCK_GETTIME_NSEC_NP": "1",
+            "HAVE_SCHED_GETAFFINITY": "0",
+            "HAVE_SCHED_SETAFFINITY": "0",
+            "HAVE_PTHREAD_SETAFFINITY_NP": "0",
+            "HAVE_PTHREAD_NP_H": "0",
+            "HAVE_POSIX_MADVISE": "1",
+            "HAVE_CPUSET_T": "0",
+            "HAVE__SC_AVPHYS_PAGES": "0",
+            "HAVE__SC_PHYS_PAGES": "1",
+            "HAVE_SYSCONF": "1",
+            "HAVE_SYSCTL": "1",
+            "HAVE_SYSINFO": "0",
+            "HAVE_SYSINFO_WITH_MEM_UNIT": "0",
+            "HAVE_XSW_USAGE": "1",
+            "HAVE_XSWDEV": "0",
+            "HAVE_NON_LEGACY_STATFS": "1",
+        },
+        "//conditions:default": {},
+    }),
+)
+
+cc_library(
+    name = "gc_config",
+    hdrs = [":config_gc_h"],
+    strip_include_prefix = "generated",
+)
+
+cc_library(
+    name = "gc_headers",
+    hdrs = glob(
+        [
+            "**/*.h",
+            "**/*.hpp",
+            "**/*.inl",
+            "**/*.inc",
+            "**/*.def",
+        ],
+        allow_empty = True,
+    ),
+    includes = [
+        ".",
+    ],
+    deps = [":gc_config"],
+)
+
+exports_files([
+    "allocation.cpp",
+    "background.cpp",
+    "card_table.cpp",
+    "collect.cpp",
+    "diagnostics.cpp",
+    "dynamic_heap_count.cpp",
+    "dynamic_tuning.cpp",
+    "finalization.cpp",
+    "gc.cpp",
+    "gcbridge.cpp",
+    "gccommon.cpp",
+    "gcconfig.cpp",
+    "gcee.cpp",
+    "gceventstatus.cpp",
+    "gchandletable.cpp",
+    "gcload.cpp",
+    "gcscan.cpp",
+    "handletable.cpp",
+    "handletablecache.cpp",
+    "handletablecore.cpp",
+    "handletablescan.cpp",
+    "init.cpp",
+    "interface.cpp",
+    "mark_phase.cpp",
+    "memory.cpp",
+    "no_gc.cpp",
+    "objecthandle.cpp",
+    "plan_phase.cpp",
+    "region_allocator.cpp",
+    "region_free_list.cpp",
+    "regions_segments.cpp",
+    "relocate_compact.cpp",
+    "softwarewritewatch.cpp",
+    "sweep.cpp",
+    "unix/events.cpp",
+    "unix/gcenv.unix.cpp",
+    "unix/numasupport.cpp",
+    "vxsort/dummy.cpp",
+])
+
+cc_library(
+    name = "gc_pal",
+    srcs = select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "unix/events.cpp",
+            "unix/gcenv.unix.cpp",
+            "unix/numasupport.cpp",
+        ],
+    }),
+    hdrs = glob(
+        ["unix/**/*.h"],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-iquote",
+        "src/coreclr/gc/env",
+        "-Isrc/coreclr/gc",
+        "-Isrc/coreclr/gc/env",
+        "-Isrc/coreclr/gc/unix",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        ":gc_config",
+        ":gc_headers",
+        "//bazel:version_files",
+        "//src/coreclr/debug:debug_inc",
+        "//src/coreclr/hosts:hosts_inc",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/inc:eventing_headers",
+        "//src/coreclr/interpreter:interpreter_inc",
+        "//src/coreclr/md:md_inc",
+        "//src/coreclr/minipal:coreclrminipal",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+    alwayslink = True,
+)
+
+cc_library(
+    name = "gc_vxsort",
+    srcs = select({
+        "//bazel:arm64": [
+            "vxsort/do_vxsort_neon.cpp",
+            "vxsort/isa_detection.cpp",
+            "vxsort/machine_traits.neon.cpp",
+            "vxsort/smallsort/bitonic_sort.NEON.uint32_t.generated.cpp",
+            "vxsort/smallsort/bitonic_sort.scalar.uint64_t.generated.cpp",
+        ],
+        "//conditions:default": [
+            "vxsort/isa_detection.cpp",
+        ],
+    }),
+    hdrs = glob(
+        [
+            "vxsort/**/*.h",
+            "vxsort/**/*.hpp",
+        ],
+        allow_empty = True,
+    ),
+    copts = base_copts() + [
+        "-Isrc/coreclr/gc",
+        "-Isrc/coreclr/gc/env",
+        "-Isrc/coreclr/gc/vxsort",
+        "-Isrc/coreclr/gc/vxsort/smallsort",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+    ],
+    deps = [
+        ":gc_headers",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/pal:pal_headers",
+        "//src/native:native_inc",
+        "//src/native/minipal",
+    ],
+    alwayslink = True,
+)
+
+# ---------------------------------------------------------------------------
+# Standalone GC libraries: libclrgc.dylib and libclrgcexp.dylib
+# ---------------------------------------------------------------------------
+
+GC_CORE_SRCS = [
+    "allocation.cpp",
+    "background.cpp",
+    "card_table.cpp",
+    "collect.cpp",
+    "diagnostics.cpp",
+    "dynamic_heap_count.cpp",
+    "dynamic_tuning.cpp",
+    "finalization.cpp",
+    "gc.cpp",
+    "gcee.cpp",
+    "init.cpp",
+    "interface.cpp",
+    "mark_phase.cpp",
+    "memory.cpp",
+    "no_gc.cpp",
+    "plan_phase.cpp",
+    "region_allocator.cpp",
+    "region_free_list.cpp",
+    "regions_segments.cpp",
+    "relocate_compact.cpp",
+    "sweep.cpp",
+]
+
+GC_COMMON_SRCS = [
+    "gcbridge.cpp",
+    "gccommon.cpp",
+    "gcconfig.cpp",
+    "gceventstatus.cpp",
+    "gchandletable.cpp",
+    "gcload.cpp",
+    "gcscan.cpp",
+    "handletable.cpp",
+    "handletablecache.cpp",
+    "handletablecore.cpp",
+    "handletablescan.cpp",
+    "objecthandle.cpp",
+    "softwarewritewatch.cpp",
+]
+
+STANDALONE_GC_DEFINES = base_defines() + clr_feature_defines() + [
+    "BUILD_AS_STANDALONE",
+    "FEATURE_CONSERVATIVE_GC",
+    "FX_VER_INTERNALNAME_STR=clrgc.dll",
+    "GC_CONFIG_DRIVEN",
+    "GC_DESCRIPTOR",
+    "PROFILING_SUPPORTED",
+    "VERIFY_HEAP",
+]
+
+STANDALONE_GC_COPTS = base_copts() + [
+    "-UWRITE_BARRIER_CHECK",
+    "-iquote",
+    "src/coreclr/gc/env",
+    "-Isrc/coreclr/gc",
+    "-Isrc/coreclr/gc/env",
+]
+
+STANDALONE_GC_DEPS = [
+    ":gc_config",
+    ":gc_headers",
+    "//bazel:version_files",
+    "//src/coreclr/debug:debug_inc",
+    "//src/coreclr/hosts:hosts_inc",
+    "//src/coreclr/inc:clr_inc_headers",
+    "//src/coreclr/inc:eventing_headers",
+    "//src/coreclr/interpreter:interpreter_inc",
+    "//src/coreclr/md:md_inc",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/coreclr/nativeresources:nativeresourcestring",
+    "//src/coreclr/pal:pal_headers",
+    "//src/native:native_inc",
+    "//src/native/minipal",
+]
+
+cc_library(
+    name = "clrgc_wks",
+    srcs = GC_CORE_SRCS,
+    copts = STANDALONE_GC_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = STANDALONE_GC_DEFINES,
+    deps = STANDALONE_GC_DEPS,
+    alwayslink = True,
+)
+
+cc_library(
+    name = "clrgc_svr",
+    srcs = GC_CORE_SRCS,
+    copts = STANDALONE_GC_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = STANDALONE_GC_DEFINES + ["SERVER_GC"],
+    deps = STANDALONE_GC_DEPS,
+    alwayslink = True,
+)
+
+cc_library(
+    name = "clrgc_common",
+    srcs = GC_COMMON_SRCS,
+    copts = STANDALONE_GC_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = STANDALONE_GC_DEFINES + ["clrgc_EXPORTS"],
+    deps = STANDALONE_GC_DEPS,
+    alwayslink = True,
+)
+
+cdac_descriptor(
+    name = "gc_dll_wks_descriptor",
+    contract_name = "GCContractDescriptorWKS",
+    export_visible = False,
+)
+
+cdac_descriptor(
+    name = "gc_dll_svr_descriptor",
+    contract_name = "GCContractDescriptorSVR",
+    export_visible = False,
+)
+
+cc_binary(
+    name = "libclrgc.dylib",
+    linkopts = select({
+        "//bazel:macos": ["-Wl,-headerpad_max_install_names"],
+        "//conditions:default": [],
+    }),
+    linkshared = True,
+    deps = [
+        ":clrgc_common",
+        ":clrgc_svr",
+        ":clrgc_wks",
+        ":gc_dll_svr_descriptor",
+        ":gc_dll_wks_descriptor",
+        ":gc_pal",
+        ":gc_vxsort",
+        "//bazel:version_files",
+        "//src/native/minipal",
+    ],
+)
+
+cc_library(
+    name = "clrgcexp_wks",
+    srcs = GC_CORE_SRCS,
+    copts = STANDALONE_GC_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = STANDALONE_GC_DEFINES + ["USE_REGIONS"],
+    deps = STANDALONE_GC_DEPS,
+    alwayslink = True,
+)
+
+cc_library(
+    name = "clrgcexp_svr",
+    srcs = GC_CORE_SRCS,
+    copts = STANDALONE_GC_COPTS,
+    cxxopts = base_cxxopts(),
+    local_defines = STANDALONE_GC_DEFINES + [
+        "SERVER_GC",
+        "USE_REGIONS",
+    ],
+    deps = STANDALONE_GC_DEPS,
+    alwayslink = True,
+)
+
+cc_binary(
+    name = "libclrgcexp.dylib",
+    linkopts = select({
+        "//bazel:macos": ["-Wl,-headerpad_max_install_names"],
+        "//conditions:default": [],
+    }),
+    linkshared = True,
+    deps = [
+        ":clrgc_common",
+        ":clrgcexp_svr",
+        ":clrgcexp_wks",
+        ":gc_dll_svr_descriptor",
+        ":gc_dll_wks_descriptor",
+        ":gc_pal",
+        ":gc_vxsort",
+        "//bazel:version_files",
+        "//src/native/minipal",
+    ],
+)

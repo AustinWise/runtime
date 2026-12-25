@@ -1,0 +1,21 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "md_inc",
+    hdrs = glob(
+        [
+            "*.h",
+            "*.inl",
+            "inc/**/*.h",
+            "inc/**/*.inl",
+            "heaps/**/*.h",
+            "heaps/**/*.inl",
+            "tables/**/*.h",
+            "tables/**/*.inl",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["inc"],
+)

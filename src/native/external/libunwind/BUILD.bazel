@@ -1,0 +1,165 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+LIBUNWIND_ARCH = select({
+    "//bazel:arm64": {"arch": "aarch64"},
+    "//bazel:x86_64": {"arch": "x86_64"},
+    "//conditions:default": {"arch": "aarch64"},
+})
+
+configure_header(
+    name = "libunwind_config_h",
+    out = "generated/include/config.h",
+    template = "//src/native/external/libunwind_extras:config.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_ELF_H": "1",
+            "HAVE_ENDIAN_H": "1",
+            "HAVE_SYS_ENDIAN_H": "1",
+            "HAVE__BUILTIN_UNREACHABLE": "1",
+        },
+        "//bazel:linux": {
+            "HAVE_ELF_H": "1",
+            "HAVE_ENDIAN_H": "1",
+            "HAVE_LINK_H": "1",
+            "HAVE__BUILTIN_UNREACHABLE": "1",
+            "HAVE_PIPE2": "1",
+        },
+        "//conditions:default": {},
+    }),
+)
+
+configure_header(
+    name = "libunwind_common_h",
+    out = "generated/include/libunwind-common.h",
+    template = "include/libunwind-common.h.in",
+    values = LIBUNWIND_ARCH,
+)
+
+configure_header(
+    name = "libunwind_h",
+    out = "generated/include/libunwind.h",
+    template = "include/libunwind.h.in",
+    values = LIBUNWIND_ARCH,
+)
+
+configure_header(
+    name = "tdep_libunwind_i_h",
+    out = "generated/include/tdep/libunwind_i.h",
+    template = "include/tdep/libunwind_i.h.in",
+    values = LIBUNWIND_ARCH,
+)
+
+cc_library(
+    name = "libunwind_gen_headers",
+    hdrs = [
+        ":libunwind_common_h",
+        ":libunwind_config_h",
+        ":libunwind_h",
+        ":tdep_libunwind_i_h",
+    ],
+    includes = [
+        "generated/include",
+        "generated/include/tdep",
+    ],
+)
+
+cc_library(
+    name = "libunwind_remote",
+    srcs = [
+        "src/dwarf/Gexpr.c",
+        "src/dwarf/Gfde.c",
+        "src/dwarf/Gfind_proc_info-lsb.c",
+        "src/dwarf/Gfind_unwind_table.c",
+        "src/dwarf/Gget_proc_info_in_range.c",
+        "src/dwarf/Gparser.c",
+        "src/dwarf/Gpe.c",
+        "src/dwarf/global.c",
+        "src/mi/Gaddress_validator.c",
+        "src/mi/Gdestroy_addr_space.c",
+        "src/mi/Gdyn-extract.c",
+        "src/mi/Gdyn-remote.c",
+        "src/mi/Gfind_dynamic_proc_info.c",
+        "src/mi/Gget_fpreg.c",
+        "src/mi/Gget_proc_info_by_ip.c",
+        "src/mi/Gget_proc_name.c",
+        "src/mi/Gget_reg.c",
+        "src/mi/Gput_dynamic_unwind_info.c",
+        "src/mi/Gset_cache_size.c",
+        "src/mi/Gset_caching_policy.c",
+        "src/mi/Gset_fpreg.c",
+        "src/mi/Gset_reg.c",
+        "src/mi/flush_cache.c",
+        "src/mi/init.c",
+        "src/mi/mempool.c",
+        "src/mi/strerror.c",
+    ] + select({
+        "//bazel:arm64": [
+            "src/aarch64/Gapply_reg_state.c",
+            "src/aarch64/Gcreate_addr_space.c",
+            "src/aarch64/Gget_proc_info.c",
+            "src/aarch64/Gget_save_loc.c",
+            "src/aarch64/Gglobal.c",
+            "src/aarch64/Ginit.c",
+            "src/aarch64/Ginit_local.c",
+            "src/aarch64/Ginit_remote.c",
+            "src/aarch64/Greg_states_iterate.c",
+            "src/aarch64/Gregs.c",
+            "src/aarch64/Gresume.c",
+            "src/aarch64/Gstash_frame.c",
+            "src/aarch64/Gstep.c",
+            "src/aarch64/Gtrace.c",
+            "src/aarch64/is_fpreg.c",
+            "src/aarch64/regname.c",
+        ],
+        "//conditions:default": [],
+    }) + select({
+        "//bazel:macos": ["src/remote/mac/missing-functions.c"],
+        "//conditions:default": [],
+    }),
+    hdrs = glob(
+        [
+            "include/**/*.h",
+            "src/**/*.h",
+        ],
+        allow_empty = True,
+    ),
+    conlyopts = base_conlyopts(),
+    copts = base_copts() + [
+        "-Isrc/native/external/libunwind/include/remote",
+        "-Isrc/native/external/libunwind/include/remote/mac",
+        "-Isrc/native/external/libunwind/include/tdep",
+        "-Isrc/native/external/libunwind/include",
+        "-Isrc/native/external/libunwind/src",
+        "-Wno-format",
+        "-Wno-format-security",
+        "-Wno-implicit-fallthrough",
+        "-Wno-header-guard",
+        "-Wno-absolute-value",
+        "-Wno-sometimes-uninitialized",
+        "-Wno-implicit-function-declaration",
+        "-Wno-incompatible-pointer-types",
+        "-Wno-unused-but-set-variable",
+    ],
+    includes = [
+        "include",
+        "include/tdep",
+    ],
+    local_defines = base_defines() + [
+        "HAVE_CONFIG_H=1",
+        "HAVE_DL_ITERATE_PHDR=1",
+        "HAVE___THREAD=0",
+        'PACKAGE_BUGREPORT=\\"\\"',
+        'PACKAGE_STRING=\\"\\"',
+        "UNW_REMOTE_ONLY",
+        "_GNU_SOURCE",
+        "asm=__asm__",
+    ],
+    deps = [
+        ":libunwind_gen_headers",
+        "//src/native:native_inc",
+    ],
+)

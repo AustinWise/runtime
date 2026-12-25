@@ -1,0 +1,100 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "eventpipe-interface-disabled.cpp",
+])
+
+configure_header(
+    name = "ep_shared_config_h",
+    out = "ep-shared-config.h",
+    template = "ep-shared-config.h.in",
+    values = select({
+        "//bazel:macos": {
+            "HAVE_ERRNO_H": "1",
+            "HAVE_SYS_MMAN_H": "1",
+            "HAVE_MEMFD_CREATE": "0",
+            "HAVE_LINUX_USER_EVENTS_H": "0",
+            "HAVE_SYS_IOCTL_H": "1",
+            "HAVE_SYS_SOCKET_H": "1",
+            "HAVE_SYS_UIO_H": "1",
+            "HAVE_UNISTD_H": "1",
+            "HAVE_ACCEPT4": "0",
+            "CMAKE_C_BYTE_ORDER": "LITTLE_ENDIAN",
+        },
+        "//bazel:linux": {
+            "HAVE_ERRNO_H": "1",
+            "HAVE_SYS_MMAN_H": "1",
+            "HAVE_MEMFD_CREATE": "1",
+            "HAVE_LINUX_USER_EVENTS_H": "0",
+            "HAVE_SYS_IOCTL_H": "1",
+            "HAVE_SYS_SOCKET_H": "1",
+            "HAVE_SYS_UIO_H": "1",
+            "HAVE_UNISTD_H": "1",
+            "HAVE_ACCEPT4": "1",
+            "CMAKE_C_BYTE_ORDER": "LITTLE_ENDIAN",
+        },
+        "//conditions:default": {
+            "CMAKE_C_BYTE_ORDER": "LITTLE_ENDIAN",
+        },
+    }),
+)
+
+cc_library(
+    name = "eventpipe_headers",
+    hdrs = glob(["*.h"]) + [":ep_shared_config_h"],
+    includes = ["."],
+    deps = [
+        "//src/native/containers:dn-containers",
+    ],
+)
+
+filegroup(
+    name = "dn_diagnosticserver_srcs",
+    srcs = [
+        "ds-dump-protocol.c",
+        "ds-eventpipe-protocol.c",
+        "ds-ipc.c",
+        "ds-portable-rid.c",
+        "ds-process-protocol.c",
+        "ds-profiler-protocol.c",
+        "ds-protocol.c",
+        "ds-server.c",
+    ],
+)
+
+filegroup(
+    name = "dn_diagnosticserver_pal_srcs",
+    srcs = select({
+        "//bazel:windows": ["ds-ipc-pal-namedpipe.c"],
+        "//conditions:default": ["ds-ipc-pal-socket.c"],
+    }),
+)
+
+filegroup(
+    name = "dn_eventpipe_srcs",
+    srcs = [
+        "ep.c",
+        "ep-block.c",
+        "ep-buffer.c",
+        "ep-buffer-manager.c",
+        "ep-config.c",
+        "ep-event.c",
+        "ep-event-instance.c",
+        "ep-event-payload.c",
+        "ep-event-source.c",
+        "ep-file.c",
+        "ep-json-file.c",
+        "ep-metadata-generator.c",
+        "ep-provider.c",
+        "ep-sample-profiler.c",
+        "ep-session.c",
+        "ep-session-provider.c",
+        "ep-stack-contents.c",
+        "ep-stream.c",
+        "ep-string.c",
+        "ep-thread.c",
+    ],
+)

@@ -1,0 +1,110 @@
+package(default_visibility = ["//visibility:public"])
+
+# Top-level aggregate targets mirroring CMake components in src/coreclr/components.cmake
+# Build everything produced by `./build.sh -subset Clr.Native` via:
+#   bazel build //src/coreclr:clr_native
+
+filegroup(
+    name = "hosts",
+    srcs = [
+        "//src/coreclr/hosts/corerun",
+        "//src/native/corehost:singlefilehost",
+        "//src/native/watchdog",
+    ],
+)
+
+filegroup(
+    name = "jit",
+    srcs = [
+        "//src/coreclr/jit:libclrjit.dylib",
+    ],
+)
+
+filegroup(
+    name = "alljits",
+    srcs = [
+        "//src/coreclr/jit:libclrjit.dylib",
+        "//src/coreclr/jit:libclrjit_universal_arm64_arm64.dylib",
+        "//src/coreclr/jit:libclrjit_universal_arm_arm64.dylib",
+        "//src/coreclr/jit:libclrjit_universal_wasm_arm64.dylib",
+        "//src/coreclr/jit:libclrjit_unix_x64_arm64.dylib",
+        "//src/coreclr/jit:libclrjit_win_x64_arm64.dylib",
+        "//src/coreclr/jit:libclrjit_win_x86_arm64.dylib",
+    ],
+)
+
+filegroup(
+    name = "debug",
+    srcs = [
+        "//src/coreclr/debug/createdump",
+        "//src/coreclr/debug/runtimeinfo",
+        "//src/coreclr/dlls/mscordac:libmscordaccore.dylib",
+        "//src/coreclr/dlls/mscordbi:libmscordbi.dylib",
+        "//src/coreclr/dlls/mscordbi:libmscordbi_universal.dylib",
+    ],
+)
+
+filegroup(
+    name = "iltools",
+    srcs = [
+        "//src/coreclr/ildasm",
+    ],
+)
+
+filegroup(
+    name = "spmi",
+    srcs = [
+        "//src/coreclr/tools/superpmi/jitinterface:superpmi-jitinterface",
+        "//src/coreclr/tools/superpmi/jitinterface:superpmi-shim-jitinterface",
+    ],
+)
+
+filegroup(
+    name = "nativeaot",
+    srcs = [
+        "//src/coreclr/nativeaot/Bootstrap:bootstrapperdll",
+        "//src/coreclr/nativeaot/Bootstrap:stdc++compat",
+        "//src/coreclr/nativeaot/Runtime:Runtime.ServerGC",
+        "//src/coreclr/nativeaot/Runtime:Runtime.VxsortDisabled",
+        "//src/coreclr/nativeaot/Runtime:Runtime.VxsortEnabled",
+        "//src/coreclr/nativeaot/Runtime:Runtime.WorkstationGC",
+        "//src/coreclr/nativeaot/Runtime:eventpipe-disabled",
+        "//src/coreclr/nativeaot/Runtime:eventpipe-enabled",
+        "//src/coreclr/nativeaot/Runtime:standalonegc-disabled",
+        "//src/coreclr/nativeaot/Runtime:standalonegc-enabled",
+        "//src/coreclr/tools/aot/jitinterface:libjitinterface_arm64.dylib",
+        "//src/native/minipal:aotminipal",
+    ],
+)
+
+filegroup(
+    name = "runtime",
+    srcs = [
+        ":debug",
+        ":hosts",
+        ":iltools",
+        ":jit",
+        "//src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib",
+        "//src/coreclr/gc:libclrgc.dylib",
+        "//src/coreclr/gc:libclrgcexp.dylib",
+        "//src/coreclr/interpreter:libclrinterpreter.dylib",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal/src:coreclrpal",
+        "//src/native/libs/System.Globalization.Native",
+        "//src/native/libs/System.IO.Compression.Native",
+        "//src/native/libs/System.IO.Ports.Native",
+        "//src/native/libs/System.Native",
+        "//src/native/libs/System.Net.Security.Native",
+        "//src/native/libs/System.Security.Cryptography.Native.Apple",
+    ],
+)
+
+filegroup(
+    name = "clr_native",
+    srcs = [
+        ":alljits",
+        ":nativeaot",
+        ":runtime",
+        ":spmi",
+    ],
+)

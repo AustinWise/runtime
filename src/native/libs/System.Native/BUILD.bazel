@@ -1,0 +1,86 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_defines")
+
+package(default_visibility = ["//visibility:public"])
+
+SYS_NATIVE_DEFINES = base_defines() + [
+    "HAS_CONSOLE_SIGNALS",
+    "PALEXPORT=EXTERN_C",
+    "__APPLE_USE_RFC_3542",
+    "STATIC_LIBS_ONLY",
+]
+
+objc_library(
+    name = "System.Native.objc",
+    non_arc_srcs = select({
+        "//bazel:macos": [
+            "pal_autoreleasepool.m",
+            "pal_datetime.m",
+            "pal_searchpath.m",
+        ],
+        "//conditions:default": [],
+    }),
+    hdrs = glob(["*.h"]),
+    copts = base_copts() + [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+    ],
+    defines = SYS_NATIVE_DEFINES,
+    sdk_frameworks = [
+        "CoreFoundation",
+        "Foundation",
+    ],
+    deps = [
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)
+
+cc_library(
+    name = "System.Native",
+    srcs = [
+        "entrypoints.c",
+        "pal_commandline.c",
+        "pal_console.c",
+        "pal_crossprocessmutex_unsupported.c",
+        "pal_datetime.c",
+        "pal_dynamicload.c",
+        "pal_errno.c",
+        "pal_getosinfo.c",
+        "pal_interfaceaddresses.c",
+        "pal_io.c",
+        "pal_iossupportversion.c",
+        "pal_log.c",
+        "pal_maphardwaretype.c",
+        "pal_memory.c",
+        "pal_mount.c",
+        "pal_networkchange.c",
+        "pal_networking.c",
+        "pal_networkstatistics.c",
+        "pal_process.c",
+        "pal_random.c",
+        "pal_runtimeinformation.c",
+        "pal_signal.c",
+        "pal_string.c",
+        "pal_sysctl.c",
+        "pal_tcpstate.c",
+        "pal_threading.c",
+        "pal_time.c",
+        "pal_uid.c",
+    ],
+    hdrs = glob(["*.h"]),
+    conlyopts = [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+    ],
+    copts = base_copts() + ["-Isrc/native/libs/System.Native"],
+    local_defines = SYS_NATIVE_DEFINES,
+    deps = [
+        ":System.Native.objc",
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)
