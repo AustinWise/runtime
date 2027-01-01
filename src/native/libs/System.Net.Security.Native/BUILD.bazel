@@ -20,6 +20,9 @@ cc_library(
             "-framework",
             "GSS",
         ],
+        "//bazel:linux": [
+            "-lgssapi_krb5",
+        ],
         "//conditions:default": [],
     }),
     local_defines = base_defines() + [

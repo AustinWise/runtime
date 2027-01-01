@@ -5,32 +5,47 @@ package(default_visibility = ["//visibility:public"])
 
 genrule(
     name = "runtimemoduleindex_unix_h",
-    srcs = [
-        "//src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib",
+    srcs = select({
+        "//bazel:linux": ["//src/coreclr/dlls/mscoree/coreclr:libcoreclr.so"],
+        "//conditions:default": ["//src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib"],
+    }) + [
         "//eng/native:genmoduleindex.sh",
     ],
     outs = ["generated_unix/runtimemoduleindex.h"],
-    cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib) $@",
+    cmd = select({
+        "//bazel:linux": "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscoree/coreclr:libcoreclr.so) $@ readelf",
+        "//conditions:default": "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib) $@",
+    }),
 )
 
 genrule(
     name = "dacmoduleindex_unix_h",
-    srcs = [
-        "//src/coreclr/dlls/mscordac:libmscordaccore.dylib",
+    srcs = select({
+        "//bazel:linux": ["//src/coreclr/dlls/mscordac:libmscordaccore.so"],
+        "//conditions:default": ["//src/coreclr/dlls/mscordac:libmscordaccore.dylib"],
+    }) + [
         "//eng/native:genmoduleindex.sh",
     ],
     outs = ["generated_unix/dacmoduleindex.h"],
-    cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordac:libmscordaccore.dylib) $@",
+    cmd = select({
+        "//bazel:linux": "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordac:libmscordaccore.so) $@ readelf",
+        "//conditions:default": "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordac:libmscordaccore.dylib) $@",
+    }),
 )
 
 genrule(
     name = "dbimoduleindex_unix_h",
-    srcs = [
-        "//src/coreclr/dlls/mscordbi:libmscordbi.dylib",
+    srcs = select({
+        "//bazel:linux": ["//src/coreclr/dlls/mscordbi:libmscordbi.so"],
+        "//conditions:default": ["//src/coreclr/dlls/mscordbi:libmscordbi.dylib"],
+    }) + [
         "//eng/native:genmoduleindex.sh",
     ],
     outs = ["generated_unix/dbimoduleindex.h"],
-    cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordbi:libmscordbi.dylib) $@",
+    cmd = select({
+        "//bazel:linux": "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordbi:libmscordbi.so) $@ readelf",
+        "//conditions:default": "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordbi:libmscordbi.dylib) $@",
+    }),
 )
 
 pe_module_index(

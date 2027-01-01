@@ -413,6 +413,32 @@ VM_AMD64_MASM_SRCS = [
     "amd64/thunktemplates.asm",
 ]
 
+VM_AMD64_UNIX_ASM_SRCS = [
+    "//src/coreclr/runtime:amd64/AllocFast.S",
+    "//src/coreclr/runtime:amd64/EHHelpers.S",
+    "//src/coreclr/runtime:amd64/MiscStubs.S",
+    "//src/coreclr/runtime:amd64/StubDispatch.S",
+    "//src/coreclr/runtime:amd64/WriteBarriers.S",
+    "amd64/AllocSlow.S",
+    "amd64/CachedInterfaceDispatchCoreCLR.S",
+    "amd64/Context.S",
+    "amd64/StubPrecodeDynamicHelpers.S",
+    "amd64/asmhelpers.S",
+    "amd64/externalmethodfixupthunk.S",
+    "amd64/getstate.S",
+    "amd64/jithelpers_fast.S",
+    "amd64/jithelpers_fastwritebarriers.S",
+    "amd64/jithelpers_slow.S",
+    "amd64/patchedcode.S",
+    "amd64/pinvokestubs.S",
+    "amd64/redirectedhandledjitcase.S",
+    "amd64/theprestubamd64.S",
+    "amd64/thunktemplates.S",
+    "amd64/umthunkstub.S",
+    "amd64/unixasmhelpers.S",
+    "amd64/virtualcallstubamd64.S",
+]
+
 masm_library(
     name = "vm_amd64_asm",
     srcs = select({
@@ -445,6 +471,8 @@ cc_library(
     }) + select({
         "//bazel:arm64": VM_ARM64_SRCS,
         "//bazel:windows_x86_64": VM_AMD64_CPP_SRCS,
+        "//bazel:linux_x86_64": VM_AMD64_CPP_SRCS + VM_AMD64_UNIX_ASM_SRCS,
+        "//bazel:osx_x86_64": VM_AMD64_CPP_SRCS + VM_AMD64_UNIX_ASM_SRCS,
         "//conditions:default": [],
     }),
     copts = base_copts() + [

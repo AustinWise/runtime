@@ -97,6 +97,22 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libmscordaccore.so",
+    additional_linker_inputs = [":mscordac_exports"],
+    linkopts = [
+        "-Wl,--version-script=$(location :mscordac_exports)",
+        "-Wl,-Bsymbolic",
+        "-Wl,--no-undefined",
+        "-Wl,--build-id=sha1",
+        "-lpthread",
+        "-ldl",
+        "-lm",
+    ],
+    linkshared = True,
+    deps = MSCORDAC_DEPS,
+)
+
+cc_binary(
     name = "mscordaccore.dll",
     linkopts = [
         "/DEFAULTLIB:kernel32.lib",
@@ -116,11 +132,15 @@ alias(
     name = "mscordaccore",
     actual = select({
         "//bazel:windows": ":mscordaccore.dll",
+        "//bazel:linux": ":libmscordaccore.so",
         "//conditions:default": ":libmscordaccore.dylib",
     }),
 )
 
 cc_import(
     name = "mscordaccore_import",
-    shared_library = ":libmscordaccore.dylib",
+    shared_library = select({
+        "//bazel:linux": ":libmscordaccore.so",
+        "//conditions:default": ":libmscordaccore.dylib",
+    }),
 )

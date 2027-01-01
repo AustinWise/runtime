@@ -106,6 +106,18 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libclrinterpreter.so",
+    additional_linker_inputs = [":clrinterpreter_exports"],
+    linkopts = [
+        "-Wl,--version-script=$(location :clrinterpreter_exports)",
+        "-Wl,-Bsymbolic",
+        "-Wl,--build-id=sha1",
+    ],
+    linkshared = True,
+    deps = CLRINTERPRETER_DEPS,
+)
+
+cc_binary(
     name = "clrinterpreter.dll",
     linkopts = [
         "/DEFAULTLIB:kernel32.lib",
@@ -119,6 +131,7 @@ alias(
     name = "clrinterpreter",
     actual = select({
         "//bazel:windows": ":clrinterpreter.dll",
+        "//bazel:linux": ":libclrinterpreter.so",
         "//conditions:default": ":libclrinterpreter.dylib",
     }),
 )

@@ -67,6 +67,36 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libjitinterface_x64.so",
+    linkopts = [
+        "-Wl,-Bsymbolic",
+        "-Wl,--no-undefined",
+        "-Wl,--build-id=sha1",
+    ],
+    linkshared = True,
+    deps = [
+        ":jitinterface_lib",
+        "//bazel:version_files",
+        "//src/native/minipal",
+    ],
+)
+
+cc_binary(
+    name = "libjitinterface_arm64.so",
+    linkopts = [
+        "-Wl,-Bsymbolic",
+        "-Wl,--no-undefined",
+        "-Wl,--build-id=sha1",
+    ],
+    linkshared = True,
+    deps = [
+        ":jitinterface_lib",
+        "//bazel:version_files",
+        "//src/native/minipal",
+    ],
+)
+
+cc_binary(
     name = "jitinterface_x64.dll",
     linkopts = [
         "/DEFAULTLIB:kernel32.lib",
@@ -83,6 +113,8 @@ alias(
     name = "jitinterface",
     actual = select({
         "//bazel:windows_x86_64": ":jitinterface_x64.dll",
+        "//bazel:linux_x86_64": ":libjitinterface_x64.so",
+        "//bazel:linux_arm64": ":libjitinterface_arm64.so",
         "//conditions:default": ":libjitinterface_arm64.dylib",
     }),
 )

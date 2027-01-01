@@ -41,15 +41,22 @@ cc_library(
         "shared/createdumpcore.cpp",
         "shared/dumpname.cpp",
         "shared/dumpwriter.cpp",
-        "shared/dumpwritermacho.cpp",
         "shared/processinfo.cpp",
         "threadinfo.cpp",
     ] + select({
         "//bazel:macos": [
             "crashinfomac.cpp",
+            "shared/dumpwritermacho.cpp",
             "threadinfomac.cpp",
         ],
-        "//conditions:default": [],
+        "//conditions:default": [
+            "crashinfounix.cpp",
+            "shared/createdumpunixcore.cpp",
+            "shared/dumpwriterelf.cpp",
+            "shared/processinfounix.cpp",
+            "shared/threadsnapshot.cpp",
+            "threadinfounix.cpp",
+        ],
     }),
     hdrs = glob(
         [
@@ -67,8 +74,10 @@ cc_library(
     cxxopts = base_cxxopts(),
     local_defines = base_defines() + clr_feature_defines() + [
         "PROFILING_SUPPORTED",
-        "UNW_REMOTE_ONLY",
-    ],
+    ] + select({
+        "//bazel:macos": ["UNW_REMOTE_ONLY"],
+        "//conditions:default": [],
+    }),
     deps = [
         ":createdump_config",
         "//bazel:version_files",
@@ -104,12 +113,19 @@ cc_binary(
             "-Wl,-rpath,@loader_path",
             "-Wl,-headerpad_max_install_names",
         ],
+        "//bazel:linux": [
+            "-Wl,-rpath,$$ORIGIN",
+            "-lpthread",
+            "-ldl",
+        ],
         "//conditions:default": [],
     }),
     local_defines = base_defines() + clr_feature_defines() + [
         "PROFILING_SUPPORTED",
-        "UNW_REMOTE_ONLY",
-    ],
+    ] + select({
+        "//bazel:macos": ["UNW_REMOTE_ONLY"],
+        "//conditions:default": [],
+    }),
     deps = [
         ":createdump_static",
         "//bazel:version_files",

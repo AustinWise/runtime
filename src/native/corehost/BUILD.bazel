@@ -260,6 +260,16 @@ cc_binary(
             "/DEFAULTLIB:bcrypt.lib",
             "/DEFAULTLIB:crypt32.lib",
         ],
+        "//bazel:linux": [
+            "-Wl,--version-script=$(location :singlefilehost_exports)",
+            "-Wl,-u,DotNetRuntimeInfo",
+            "-Wl,-u,g_dacTable",
+            "-Wl,-u,MetaDataGetDispenser",
+            "-Wl,--export-dynamic",
+            "-lpthread",
+            "-ldl",
+            "-lm",
+        ],
         "//conditions:default": [
             "-lpthread",
             "-ldl",
@@ -284,11 +294,17 @@ cc_binary(
         "//src/native/minipal",
     ] + select({
         "//bazel:windows": [],
-        "//conditions:default": [
+        "//bazel:macos": [
             "//src/coreclr/debug/createdump:createdump_static",
             "//src/native/libs/System.Native",
             "//src/native/libs/System.Net.Security.Native",
             "//src/native/libs/System.Security.Cryptography.Native.Apple",
+        ],
+        "//conditions:default": [
+            "//src/coreclr/debug/createdump:createdump_static",
+            "//src/native/libs/System.Native",
+            "//src/native/libs/System.Net.Security.Native",
+            "//src/native/libs/System.Security.Cryptography.Native",
         ],
     }),
 )

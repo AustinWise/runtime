@@ -1,0 +1,95 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:clr_rules.bzl", "base_copts", "base_defines")
+load("//bazel:configure_header.bzl", "configure_header")
+
+package(default_visibility = ["//visibility:public"])
+
+configure_header(
+    name = "pal_crypto_config_h",
+    out = "generated/pal_crypto_config.h",
+    template = "pal_crypto_config.h.in",
+    values = {
+        "HAVE_OPENSSL_EC2M": "1",
+        "HAVE_OPENSSL_ALPN": "1",
+        "HAVE_OPENSSL_CHACHA20POLY1305": "1",
+        "HAVE_OPENSSL_SHA3_SQUEEZE": "1",
+        "HAVE_OPENSSL_EVP_PKEY_SIGN_MESSAGE_INIT": "1",
+        "HAVE_OPENSSL_ENGINE": "1",
+    },
+)
+
+cc_library(
+    name = "crypto_config",
+    hdrs = [":pal_crypto_config_h"],
+    strip_include_prefix = "generated",
+)
+
+cc_library(
+    name = "System.Security.Cryptography.Native",
+    srcs = [
+        "apibridge_30.c",
+        "entrypoints.c",
+        "memory_debug.c",
+        "openssl.c",
+        "opensslshim.c",
+        "pal_asn1.c",
+        "pal_bignum.c",
+        "pal_bio.c",
+        "pal_dsa.c",
+        "pal_ecc_import_export.c",
+        "pal_eckey.c",
+        "pal_err.c",
+        "pal_evp.c",
+        "pal_evp_cipher.c",
+        "pal_evp_kdf.c",
+        "pal_evp_kem.c",
+        "pal_evp_mac.c",
+        "pal_evp_pkey.c",
+        "pal_evp_pkey_dsa.c",
+        "pal_evp_pkey_ecdh.c",
+        "pal_evp_pkey_ecdsa.c",
+        "pal_evp_pkey_eckey.c",
+        "pal_evp_pkey_ml_dsa.c",
+        "pal_evp_pkey_raw_signverify.c",
+        "pal_evp_pkey_rsa.c",
+        "pal_evp_pkey_slh_dsa.c",
+        "pal_evp_pkey_x25519.c",
+        "pal_hmac.c",
+        "pal_ocsp.c",
+        "pal_pkcs7.c",
+        "pal_ssl.c",
+        "pal_x509.c",
+        "pal_x509_name.c",
+        "pal_x509_root.c",
+        "pal_x509ext.c",
+    ],
+    hdrs = glob(["*.h"]),
+    conlyopts = [
+        "-std=gnu99",
+        "-Wno-declaration-after-statement",
+        "-Wno-cast-align",
+        "-Wno-reserved-id-macro",
+        "-Wno-documentation",
+        "-Wno-used-but-marked-unused",
+    ],
+    copts = base_copts() + [
+        "-Isrc/native/libs/System.Security.Cryptography.Native",
+        "-pthread",
+    ],
+    linkopts = [
+        "-pthread",
+        "-ldl",
+    ],
+    local_defines = base_defines() + [
+        "PALEXPORT=EXTERN_C",
+        "STATIC_LIBS_ONLY",
+        "OPENSSL_API_COMPAT=0x10100000L",
+        "FEATURE_DISTRO_AGNOSTIC_SSL",
+    ],
+    deps = [
+        ":crypto_config",
+        "//src/native:native_inc",
+        "//src/native/libs/Common:common_headers",
+        "//src/native/minipal:minipal_headers",
+    ],
+)

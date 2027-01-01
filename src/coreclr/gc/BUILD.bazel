@@ -40,6 +40,36 @@ configure_header(
             "HAVE_XSWDEV": "0",
             "HAVE_NON_LEGACY_STATFS": "1",
         },
+        "//bazel:linux": {
+            "HAVE_SYS_TIME_H": "1",
+            "HAVE_SYS_MMAN_H": "1",
+            "HAVE_SYS_MEMBARRIER_H": "0",
+            "HAVE_PTHREAD_GETTHREADID_NP": "0",
+            "HAVE_VM_FLAGS_SUPERPAGE_SIZE_ANY": "0",
+            "HAVE_MAP_HUGETLB": "1",
+            "HAVE_SCHED_GETCPU": "1",
+            "HAVE_PTHREAD_CPU_NUMBER_NP": "0",
+            "HAVE_VM_ALLOCATE": "0",
+            "HAVE_SWAPCTL": "0",
+            "HAVE_SYSCTLBYNAME": "0",
+            "HAVE_PTHREAD_CONDATTR_SETCLOCK": "1",
+            "HAVE_CLOCK_GETTIME_NSEC_NP": "0",
+            "HAVE_SCHED_GETAFFINITY": "1",
+            "HAVE_SCHED_SETAFFINITY": "1",
+            "HAVE_PTHREAD_SETAFFINITY_NP": "1",
+            "HAVE_PTHREAD_NP_H": "0",
+            "HAVE_POSIX_MADVISE": "1",
+            "HAVE_CPUSET_T": "0",
+            "HAVE__SC_AVPHYS_PAGES": "1",
+            "HAVE__SC_PHYS_PAGES": "1",
+            "HAVE_SYSCONF": "1",
+            "HAVE_SYSCTL": "0",
+            "HAVE_SYSINFO": "1",
+            "HAVE_SYSINFO_WITH_MEM_UNIT": "1",
+            "HAVE_XSW_USAGE": "0",
+            "HAVE_XSWDEV": "0",
+            "HAVE_NON_LEGACY_STATFS": "1",
+        },
         "//conditions:default": {},
     }),
 )
@@ -172,6 +202,85 @@ cc_library(
     alwayslink = True,
 )
 
+VXSORT_HDRS = glob(
+    [
+        "vxsort/**/*.h",
+        "vxsort/**/*.hpp",
+    ],
+    allow_empty = True,
+)
+
+VXSORT_COPTS = base_copts() + [
+    "-Isrc/coreclr/gc",
+    "-Isrc/coreclr/gc/env",
+    "-Isrc/coreclr/gc/vxsort",
+    "-Isrc/coreclr/gc/vxsort/smallsort",
+]
+
+VXSORT_DEFINES = base_defines() + clr_feature_defines() + [
+    "PROFILING_SUPPORTED",
+]
+
+VXSORT_DEPS = [
+    ":gc_headers",
+    "//src/coreclr/inc:clr_inc_headers",
+    "//src/coreclr/pal:pal_headers",
+    "//src/native:native_inc",
+    "//src/native/minipal",
+]
+
+cc_library(
+    name = "gc_vxsort_avx2",
+    srcs = select({
+        "//bazel:x86_64": [
+            "vxsort/do_vxsort_avx2.cpp",
+            "vxsort/machine_traits.avx2.cpp",
+            "vxsort/smallsort/avx2_load_mask_tables.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX2.int32_t.generated.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX2.int64_t.generated.cpp",
+        ],
+        "//conditions:default": [],
+    }),
+    hdrs = VXSORT_HDRS,
+    copts = VXSORT_COPTS + select({
+        "//bazel:windows": [],
+        "//bazel:x86_64": ["-mavx2"],
+        "//conditions:default": [],
+    }),
+    cxxopts = base_cxxopts(),
+    local_defines = VXSORT_DEFINES,
+    deps = VXSORT_DEPS,
+    alwayslink = True,
+)
+
+cc_library(
+    name = "gc_vxsort_avx512",
+    srcs = select({
+        "//bazel:x86_64": [
+            "vxsort/do_vxsort_avx512.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX512.int32_t.generated.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX512.int64_t.generated.cpp",
+        ],
+        "//conditions:default": [],
+    }),
+    hdrs = VXSORT_HDRS,
+    copts = VXSORT_COPTS + select({
+        "//bazel:windows": [],
+        "//bazel:x86_64": [
+            "-mavx512f",
+            "-mavx512dq",
+            "-mavx512vl",
+            "-mavx512cd",
+            "-mavx512bw",
+        ],
+        "//conditions:default": [],
+    }),
+    cxxopts = base_cxxopts(),
+    local_defines = VXSORT_DEFINES,
+    deps = VXSORT_DEPS,
+    alwayslink = True,
+)
+
 cc_library(
     name = "gc_vxsort",
     srcs = select({
@@ -182,45 +291,21 @@ cc_library(
             "vxsort/smallsort/bitonic_sort.NEON.uint32_t.generated.cpp",
             "vxsort/smallsort/bitonic_sort.scalar.uint64_t.generated.cpp",
         ],
-        "//bazel:x86_64": [
-            "vxsort/do_vxsort_avx2.cpp",
-            "vxsort/do_vxsort_avx512.cpp",
-            "vxsort/isa_detection.cpp",
-            "vxsort/machine_traits.avx2.cpp",
-            "vxsort/smallsort/avx2_load_mask_tables.cpp",
-            "vxsort/smallsort/bitonic_sort.AVX2.int32_t.generated.cpp",
-            "vxsort/smallsort/bitonic_sort.AVX2.int64_t.generated.cpp",
-            "vxsort/smallsort/bitonic_sort.AVX512.int32_t.generated.cpp",
-            "vxsort/smallsort/bitonic_sort.AVX512.int64_t.generated.cpp",
-        ],
         "//conditions:default": [
             "vxsort/isa_detection.cpp",
         ],
     }),
-    hdrs = glob(
-        [
-            "vxsort/**/*.h",
-            "vxsort/**/*.hpp",
-        ],
-        allow_empty = True,
-    ),
-    copts = base_copts() + [
-        "-Isrc/coreclr/gc",
-        "-Isrc/coreclr/gc/env",
-        "-Isrc/coreclr/gc/vxsort",
-        "-Isrc/coreclr/gc/vxsort/smallsort",
-    ],
+    hdrs = VXSORT_HDRS,
+    copts = VXSORT_COPTS,
     cxxopts = base_cxxopts(),
-    local_defines = base_defines() + clr_feature_defines() + [
-        "PROFILING_SUPPORTED",
-    ],
-    deps = [
-        ":gc_headers",
-        "//src/coreclr/inc:clr_inc_headers",
-        "//src/coreclr/pal:pal_headers",
-        "//src/native:native_inc",
-        "//src/native/minipal",
-    ],
+    local_defines = VXSORT_DEFINES,
+    deps = VXSORT_DEPS + select({
+        "//bazel:x86_64": [
+            ":gc_vxsort_avx2",
+            ":gc_vxsort_avx512",
+        ],
+        "//conditions:default": [],
+    }),
     alwayslink = True,
 )
 
@@ -368,6 +453,19 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libclrgc.so",
+    linkopts = [
+        "-Wl,-Bsymbolic",
+        "-Wl,--build-id=sha1",
+        "-lpthread",
+        "-ldl",
+        "-lm",
+    ],
+    linkshared = True,
+    deps = CLRGC_COMMON_DEPS,
+)
+
+cc_binary(
     name = "clrgc.dll",
     linkopts = [
         "/DEFAULTLIB:kernel32.lib",
@@ -381,6 +479,7 @@ alias(
     name = "clrgc",
     actual = select({
         "//bazel:windows": ":clrgc.dll",
+        "//bazel:linux": ":libclrgc.so",
         "//conditions:default": ":libclrgc.dylib",
     }),
 )
@@ -432,6 +531,19 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libclrgcexp.so",
+    linkopts = [
+        "-Wl,-Bsymbolic",
+        "-Wl,--build-id=sha1",
+        "-lpthread",
+        "-ldl",
+        "-lm",
+    ],
+    linkshared = True,
+    deps = CLRGCEXP_COMMON_DEPS,
+)
+
+cc_binary(
     name = "clrgcexp.dll",
     linkopts = [
         "/DEFAULTLIB:kernel32.lib",
@@ -445,6 +557,7 @@ alias(
     name = "clrgcexp",
     actual = select({
         "//bazel:windows": ":clrgcexp.dll",
+        "//bazel:linux": ":libclrgcexp.so",
         "//conditions:default": ":libclrgcexp.dylib",
     }),
 )

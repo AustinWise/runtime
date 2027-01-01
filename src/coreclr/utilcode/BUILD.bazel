@@ -15,7 +15,6 @@ UTILCODE_COMMON_SRCS = [
     "comex.cpp",
     "configuration.cpp",
     "corimage.cpp",
-    "cxxexception.cpp",
     "debug.cpp",
     "dn_xxhash.cpp",
     "errorstrings.cpp",
@@ -94,6 +93,20 @@ cc_library(
 )
 
 cc_library(
+    name = "utilcode_cxxexception",
+    srcs = ["cxxexception.cpp"],
+    hdrs = UTILCODE_HDRS,
+    copts = base_copts() + ["-Isrc/coreclr/utilcode"],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "DISABLE_ETW_CALLBACK_HOOKS",
+        "PROFILING_SUPPORTED",
+    ],
+    deps = UTILCODE_DEPS,
+    alwayslink = True,
+)
+
+cc_library(
     name = "utilcode",
     srcs = UTILCODE_COMMON_SRCS + [
         "allocmemtracker.cpp",
@@ -109,8 +122,24 @@ cc_library(
         "DISABLE_ETW_CALLBACK_HOOKS",
         "PROFILING_SUPPORTED",
     ],
-    deps = UTILCODE_DEPS,
+    deps = UTILCODE_DEPS + [":utilcode_cxxexception"],
     alwayslink = True,
+)
+
+cc_library(
+    name = "utilcodestaticnohost_cxxexception",
+    srcs = ["cxxexception.cpp"],
+    hdrs = UTILCODE_HDRS,
+    copts = base_copts() + ["-Isrc/coreclr/utilcode"],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+        "SELF_NO_HOST",
+    ] + select({
+        "//bazel:windows": ["_CRTIMP="],
+        "//conditions:default": [],
+    }),
+    deps = UTILCODE_DEPS,
 )
 
 cc_library(
@@ -129,6 +158,20 @@ cc_library(
         "//bazel:windows": ["_CRTIMP="],
         "//conditions:default": [],
     }),
+    deps = UTILCODE_DEPS + [":utilcodestaticnohost_cxxexception"],
+)
+
+cc_library(
+    name = "utilcode_dac_cxxexception",
+    srcs = ["cxxexception.cpp"],
+    hdrs = UTILCODE_HDRS,
+    copts = base_copts() + ["-Isrc/coreclr/utilcode"],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + [
+        "DACCESS_COMPILE",
+        "PROFILING_SUPPORTED",
+        "SELF_NO_HOST",
+    ],
     deps = UTILCODE_DEPS,
 )
 
@@ -146,5 +189,5 @@ cc_library(
         "PROFILING_SUPPORTED",
         "SELF_NO_HOST",
     ],
-    deps = UTILCODE_DEPS,
+    deps = UTILCODE_DEPS + [":utilcode_dac_cxxexception"],
 )

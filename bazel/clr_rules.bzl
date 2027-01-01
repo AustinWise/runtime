@@ -160,6 +160,7 @@ def base_copts():
         "//bazel:linux": [
             "-fPIC",
             "-Wall",
+            "-Wno-null-conversion",
             "-fno-omit-frame-pointer",
             "-fno-strict-overflow",
             "-fno-strict-aliasing",
@@ -167,8 +168,21 @@ def base_copts():
             "-Wno-unused-variable",
             "-Wno-unused-value",
             "-Wno-unused-function",
+            "-Wno-tautological-compare",
             "-Wno-unknown-pragmas",
+            "-Wimplicit-fallthrough",
+            "-Wno-unused-but-set-variable",
+            "-ffp-contract=off",
             "-Wno-unknown-warning-option",
+            "-Wno-unused-private-field",
+            "-Wno-constant-logical-operand",
+            "-Wno-pragma-pack",
+            "-Wno-incompatible-ms-struct",
+            "-Wno-reserved-identifier",
+            "-Wno-unsafe-buffer-usage",
+            "-Wno-single-bit-bitfield-constant-conversion",
+            "-Wno-cast-function-type-strict",
+            "-Wno-switch-default",
             "-fsigned-char",
             "-fvisibility=hidden",
             "-ffunction-sections",
@@ -221,6 +235,8 @@ def base_copts():
         "//conditions:default": [],
     }) + select({
         "//bazel:osx_arm64": ["-mcpu=apple-m1"],
+        "//bazel:osx_x86_64": ["-mcx16"],
+        "//bazel:linux_x86_64": ["-mcx16"],
         "//bazel:windows_x86_64": ["/arch:SSE4.2"],
         "//conditions:default": [],
     }) + select({
@@ -893,15 +909,18 @@ clr_debug_resource = rule(
 # ---------------------------------------------------------------------------
 
 def generate_exports(name, src, out):
-    """Generates a macOS/Unix linker exported symbols list from a .src/.def file."""
+    """Generates a macOS exported symbols list or Linux ELF version script from a .src/.def file."""
     native.genrule(
         name = name,
-        srcs = [
-            src,
-            "//eng/native:generateexportedsymbols.sh",
-        ],
+        srcs = [src] + select({
+            "//bazel:linux": ["//eng/native:generateversionscript.sh"],
+            "//conditions:default": ["//eng/native:generateexportedsymbols.sh"],
+        }),
         outs = [out],
-        cmd = "$(location //eng/native:generateexportedsymbols.sh) $(location " + src + ") > $@",
+        cmd = select({
+            "//bazel:linux": "$(location //eng/native:generateversionscript.sh) $(location " + src + ") '' > $@",
+            "//conditions:default": "$(location //eng/native:generateexportedsymbols.sh) $(location " + src + ") > $@",
+        }),
     )
 
 # ---------------------------------------------------------------------------
@@ -1050,14 +1069,43 @@ exit /b %ERRORLEVEL%
         extra_str = " ".join(extra_args)
         cmd = (
             'REPO_ROOT="$(dirname "$(dirname "$(dirname "$(dirname "$(realpath "{script}")")")")")" && ' +
-            'DOTNET="$REPO_ROOT/.dotnet/dotnet"; ' +
-            'if [ ! -x "$DOTNET" ]; then DOTNET="$(which dotnet)"; fi; ' +
-            'mkdir -p "{out_root}" && ' +
-            'DOTNET_CLI_HOME=/tmp/dotnet_bazel_home DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 ' +
-            '"$DOTNET" run --file "{script}" -c Release -- ' +
-            "--flavor {flavor} --provider {provider} " +
-            '--manifest "{manifest}" --exclusion-list "{exclusions}" ' +
-            '--output "{out_root}" {extra}'
+            'mkdir -p "{out_root}" /tmp/dotnet_bazel_home && ' +
+            'if [ -x "$REPO_ROOT/.dotnet/dotnet" ]; then ' +
+            '  DOTNET_CLI_HOME=/tmp/dotnet_bazel_home DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 ' +
+            '  "$REPO_ROOT/.dotnet/dotnet" run --file "{script}" -c Release -- ' +
+            '  --flavor {flavor} --provider {provider} ' +
+            '  --manifest "{manifest}" --exclusion-list "{exclusions}" ' +
+            '  --output "{out_root}" {extra}; ' +
+            'else ' +
+            '  DOTNET="$(which dotnet)"; ' +
+            '  MAJOR="$(cd /tmp && "$DOTNET" --version 2>/dev/null | cut -d. -f1)"; ' +
+            '  [ -n "$MAJOR" ] || MAJOR="10"; ' +
+            '  USER_HOME="${{HOME:-$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)}}"; ' +
+            '  NUGET_DIR="${{NUGET_PACKAGES:-$USER_HOME/.nuget/packages}}"; ' +
+            '  SCL_DLL="$(ls -1 "$NUGET_DIR"/system.commandline/*/lib/net"$MAJOR".0/System.CommandLine.dll "$NUGET_DIR"/system.commandline/*/lib/net*/System.CommandLine.dll 2>/dev/null | tail -n 1)"; ' +
+            '  if [ -n "$SCL_DLL" ]; then ' +
+            '    TMPPROJ="$(mktemp -d /tmp/dotnet_bazel_evgen.XXXXXX)"; ' +
+            '    trap "rm -rf \\"$TMPPROJ\\"" EXIT; ' +
+            '    sed "/^#:/d" "{script}" > "$TMPPROJ/EventDataGenerator.cs"; ' +
+            '    printf "<Project Sdk=\\"Microsoft.NET.Sdk\\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net%s.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><ImportDirectoryBuildProps>false</ImportDirectoryBuildProps><ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets></PropertyGroup><ItemGroup><Reference Include=\\"%s\\" /></ItemGroup></Project>\\n" "$MAJOR" "$SCL_DLL" > "$TMPPROJ/evgen.csproj"; ' +
+            '    ABS_MANIFEST="$(realpath "{manifest}")"; ' +
+            '    ABS_EXCLUSIONS="$(realpath "{exclusions}")"; ' +
+            '    ABS_OUT="$(realpath "{out_root}")"; ' +
+            '    EXTRA_ARGS=""; ' +
+            ('    EXTRA_ARGS="$EXTRA_ARGS --inclusion-list $(realpath "' + ctx.file.inclusion_list.path + '")"; ' if ctx.file.inclusion_list else '') +
+            ('    EXTRA_ARGS="$EXTRA_ARGS --stub-eventpipe"; ' if stub_eventpipe else '') +
+            '    (cd "$TMPPROJ" && HOME=/tmp/dotnet_bazel_home DOTNET_CLI_HOME=/tmp/dotnet_bazel_home DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 ' +
+            '     "$DOTNET" run -c Release -- --flavor {flavor} --provider {provider} ' +
+            '     --manifest "$ABS_MANIFEST" --exclusion-list "$ABS_EXCLUSIONS" ' +
+            '     --output "$ABS_OUT" $EXTRA_ARGS); ' +
+            '  else ' +
+            '    DOTNET_CLI_HOME=/tmp/dotnet_bazel_home DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 ' +
+            '    "$DOTNET" run --file "{script}" -c Release -- ' +
+            '    --flavor {flavor} --provider {provider} ' +
+            '    --manifest "{manifest}" --exclusion-list "{exclusions}" ' +
+            '    --output "{out_root}" {extra}; ' +
+            '  fi; ' +
+            'fi'
         ).format(
             script = ctx.file._script.path,
             out_root = out_root,
@@ -1072,6 +1120,7 @@ exit /b %ERRORLEVEL%
             inputs = inputs,
             outputs = all_outs,
             execution_requirements = {"local": "1"},
+            use_default_shell_env = True,
             mnemonic = "EventDataGen",
             progress_message = "Generating " + flavor + " eventing sources (" + provider + ")",
         )

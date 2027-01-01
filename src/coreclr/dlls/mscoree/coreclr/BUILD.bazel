@@ -115,14 +115,24 @@ cc_binary(
             "System",
             "-lm",
         ],
-        "//bazel:linux": [
-            "-Wl,-Bsymbolic",
-            "-lpthread",
-            "-ldl",
-            "-lm",
-        ],
         "//conditions:default": [],
     }),
+    linkshared = True,
+    deps = CORECLR_DEPS,
+)
+
+cc_binary(
+    name = "libcoreclr.so",
+    additional_linker_inputs = [":coreclr_exports"],
+    linkopts = [
+        "-Wl,--version-script=$(location :coreclr_exports)",
+        "-Wl,-Bsymbolic",
+        "-Wl,--no-undefined",
+        "-Wl,--build-id=sha1",
+        "-lpthread",
+        "-ldl",
+        "-lm",
+    ],
     linkshared = True,
     deps = CORECLR_DEPS,
 )
@@ -152,6 +162,7 @@ alias(
     name = "coreclr",
     actual = select({
         "//bazel:windows": ":coreclr.dll",
+        "//bazel:linux": ":libcoreclr.so",
         "//conditions:default": ":libcoreclr.dylib",
     }),
 )

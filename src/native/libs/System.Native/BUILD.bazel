@@ -44,7 +44,6 @@ cc_library(
         "entrypoints.c",
         "pal_commandline.c",
         "pal_console.c",
-        "pal_crossprocessmutex_unsupported.c",
         "pal_datetime.c",
         "pal_dynamicload.c",
         "pal_errno.c",
@@ -69,7 +68,16 @@ cc_library(
         "pal_threading.c",
         "pal_time.c",
         "pal_uid.c",
-    ],
+    ] + select({
+        "//bazel:macos": [
+            "pal_crossprocessmutex_unsupported.c",
+        ],
+        "//conditions:default": [
+            "pal_autoreleasepool.c",
+            "pal_crossprocessmutex.c",
+            "pal_searchpath.c",
+        ],
+    }),
     hdrs = glob(["*.h"]),
     conlyopts = [
         "-std=gnu99",
@@ -78,9 +86,11 @@ cc_library(
     copts = base_copts() + ["-Isrc/native/libs/System.Native"],
     local_defines = SYS_NATIVE_DEFINES,
     deps = [
-        ":System.Native.objc",
         "//src/native:native_inc",
         "//src/native/libs/Common:common_headers",
         "//src/native/minipal:minipal_headers",
-    ],
+    ] + select({
+        "//bazel:macos": [":System.Native.objc"],
+        "//conditions:default": [],
+    }),
 )

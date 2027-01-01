@@ -103,13 +103,21 @@ filegroup(
         "//bazel:windows": [
             "//src/coreclr/dlls/clretwrc:clretwrc.dll",
         ],
-        "//conditions:default": [
+        "//bazel:macos": [
             "//src/coreclr/nativeresources:nativeresourcestring",
             "//src/coreclr/pal/src:coreclrpal",
             "//src/native/libs/System.IO.Ports.Native",
             "//src/native/libs/System.Native",
             "//src/native/libs/System.Net.Security.Native",
             "//src/native/libs/System.Security.Cryptography.Native.Apple",
+        ],
+        "//conditions:default": [
+            "//src/coreclr/nativeresources:nativeresourcestring",
+            "//src/coreclr/pal/src:coreclrpal",
+            "//src/native/libs/System.IO.Ports.Native",
+            "//src/native/libs/System.Native",
+            "//src/native/libs/System.Net.Security.Native",
+            "//src/native/libs/System.Security.Cryptography.Native",
         ],
     }),
 )

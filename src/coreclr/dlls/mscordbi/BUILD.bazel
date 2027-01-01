@@ -159,6 +159,31 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libmscordbi.so",
+    additional_linker_inputs = [":mscordbi_exports"],
+    linkopts = [
+        "-Wl,-rpath,$$ORIGIN",
+        "-Wl,--version-script=$(location :mscordbi_exports)",
+        "-Wl,--undefined-version",
+        "-Wl,-Bsymbolic",
+        "-Wl,--no-undefined",
+        "-Wl,--build-id=sha1",
+        "-lpthread",
+        "-ldl",
+        "-lm",
+    ],
+    linkshared = True,
+    deps = [
+        ":mscordbi_entry",
+        "//src/coreclr/debug/di:cordbdi",
+        "//src/coreclr/dlls/mscordac:mscordaccore_import",
+        "//src/coreclr/dlls/mscorrc",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal/src:coreclrpal",
+    ] + MSCORDBI_COMMON_DEPS,
+)
+
+cc_binary(
     name = "mscordbi.dll",
     linkopts = MSCORDBI_WIN_LINKOPTS,
     linkshared = True,
@@ -173,6 +198,7 @@ alias(
     name = "mscordbi",
     actual = select({
         "//bazel:windows": ":mscordbi.dll",
+        "//bazel:linux": ":libmscordbi.so",
         "//conditions:default": ":libmscordbi.dylib",
     }),
 )
@@ -207,6 +233,30 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libmscordbi_universal.so",
+    additional_linker_inputs = [":mscordbi_universal_exports"],
+    linkopts = [
+        "-Wl,-rpath,$$ORIGIN",
+        "-Wl,--version-script=$(location :mscordbi_universal_exports)",
+        "-Wl,--undefined-version",
+        "-Wl,-Bsymbolic",
+        "-Wl,--no-undefined",
+        "-Wl,--build-id=sha1",
+        "-lpthread",
+        "-ldl",
+        "-lm",
+    ],
+    linkshared = True,
+    deps = [
+        ":mscordbi_universal_entry",
+        "//src/coreclr/debug/di:cordbdi_universal",
+        "//src/coreclr/dlls/mscorrc",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal/src:coreclrpal",
+    ] + MSCORDBI_COMMON_DEPS,
+)
+
+cc_binary(
     name = "mscordbi_universal.dll",
     linkopts = MSCORDBI_WIN_LINKOPTS,
     linkshared = True,
@@ -221,6 +271,7 @@ alias(
     name = "mscordbi_universal",
     actual = select({
         "//bazel:windows": ":mscordbi_universal.dll",
+        "//bazel:linux": ":libmscordbi_universal.so",
         "//conditions:default": ":libmscordbi_universal.dylib",
     }),
 )

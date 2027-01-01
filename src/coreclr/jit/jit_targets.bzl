@@ -10,6 +10,7 @@ UNDEF_HOST_TARGET = [
     "-UTARGET_APPLE",
     "-UTARGET_ARM64",
     "-UTARGET_AMD64",
+    "-UTARGET_LINUX",
     "-UTARGET_OSX",
     "-UTARGET_UNIX",
     "-UTARGET_WINDOWS",
@@ -91,6 +92,18 @@ def cross_jit(name, srcs, hdrs, gcinfo_dep, target_defs):
             ],
             "//conditions:default": [],
         }),
+        linkshared = True,
+        deps = [":" + name + "_lib"],
+    )
+
+    cc_binary(
+        name = "lib" + name + ".so",
+        additional_linker_inputs = [":clrjit_exports"],
+        linkopts = [
+            "-Wl,--version-script=$(location :clrjit_exports)",
+            "-Wl,-Bsymbolic",
+            "-Wl,--build-id=sha1",
+        ],
         linkshared = True,
         deps = [":" + name + "_lib"],
     )

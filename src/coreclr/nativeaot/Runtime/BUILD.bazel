@@ -26,6 +26,40 @@ configure_header(
             "HAVE_CLOCK_GETTIME_NSEC_NP": "1",
             "HAVE_SCHED_GETAFFINITY": "0",
         },
+        "//bazel:linux_x86_64": {
+            "HAVE_AUXV_HWCAP_H": "0",
+            "HAVE_UCONTEXT_H": "1",
+            "HAVE_PTHREAD_CONDATTR_SETCLOCK": "1",
+            "HAVE_PTHREAD_GETTHREADID_NP": "0",
+            "HAVE_CLOCK_NANOSLEEP": "1",
+            "HAVE_SYSCTLBYNAME": "0",
+            "HAVE_GREGSET_T": "1",
+            "HAVE___GREGSET_T": "0",
+            "HAVE_FPSTATE_GLIBC_RESERVED1": "1",
+            "HAVE_PUBLIC_XSTATE_STRUCT": "0",
+            "HAVE__FPX_SW_BYTES_WITH_XSTATE_BV": "1",
+            "HAVE_SIGINFO_T": "1",
+            "HAVE_LWP_SELF": "0",
+            "HAVE_CLOCK_GETTIME_NSEC_NP": "0",
+            "HAVE_SCHED_GETAFFINITY": "1",
+        },
+        "//bazel:linux_arm64": {
+            "HAVE_AUXV_HWCAP_H": "1",
+            "HAVE_UCONTEXT_H": "1",
+            "HAVE_PTHREAD_CONDATTR_SETCLOCK": "1",
+            "HAVE_PTHREAD_GETTHREADID_NP": "0",
+            "HAVE_CLOCK_NANOSLEEP": "1",
+            "HAVE_SYSCTLBYNAME": "0",
+            "HAVE_GREGSET_T": "1",
+            "HAVE___GREGSET_T": "0",
+            "HAVE_FPSTATE_GLIBC_RESERVED1": "0",
+            "HAVE_PUBLIC_XSTATE_STRUCT": "0",
+            "HAVE__FPX_SW_BYTES_WITH_XSTATE_BV": "0",
+            "HAVE_SIGINFO_T": "1",
+            "HAVE_LWP_SELF": "0",
+            "HAVE_CLOCK_GETTIME_NSEC_NP": "0",
+            "HAVE_SCHED_GETAFFINITY": "1",
+        },
         "//conditions:default": {
             "HAVE_UCONTEXT_H": "1",
             "HAVE_SIGINFO_T": "1",
@@ -71,6 +105,10 @@ NAOT_DEFINES = base_defines() + [
     "//conditions:default": [
         "FEATURE_RX_THUNKS",
     ],
+}) + select({
+    "//bazel:linux_x86_64": ["UNIX_AMD64_ABI"],
+    "//bazel:osx_x86_64": ["UNIX_AMD64_ABI"],
+    "//conditions:default": [],
 })
 
 NAOT_HDRS = glob(
@@ -93,15 +131,35 @@ genrule(
         "//src/coreclr/pal:pal_inc_files",
     ],
     outs = ["generated_asm_unix/AsmOffsets.inc"],
-    cmd = (
-        "clang++ -E -P -std=gnu++17 -DDEBUG -D_DEBUG -DHOST_64BIT -DHOST_APPLE -DHOST_ARM64 -DHOST_OSX -DHOST_UNIX " +
-        "-DTARGET_64BIT -DTARGET_APPLE -DTARGET_ARM64 -DTARGET_OSX -DTARGET_UNIX -DNATIVEAOT -DFEATURE_NATIVEAOT " +
-        "-DFEATURE_MULTITHREADING -DFEATURE_HIJACK -DFEATURE_EVENT_TRACE -DFEATURE_PERFTRACING " +
-        "-DFEATURE_OBJCMARSHAL -DFEATURE_JAVAMARSHAL -DFEATURE_CONSERVATIVE_GC " +
-        "-Isrc/coreclr/nativeaot/Runtime -Isrc/coreclr/nativeaot/Runtime/arm64 " +
-        "-Isrc/coreclr/inc -Isrc/coreclr/pal/inc -Isrc/coreclr/pal/inc/rt -Isrc/native -Isrc/native/inc " +
-        "$(location unix/AsmOffsets.cpp) > $@"
-    ),
+    cmd = select({
+        "//bazel:linux_x86_64": (
+            "clang++ -E -P -std=gnu++17 -DDEBUG -D_DEBUG -DHOST_64BIT -DHOST_AMD64 -DHOST_LINUX -DHOST_UNIX " +
+            "-DTARGET_64BIT -DTARGET_AMD64 -DTARGET_LINUX -DTARGET_UNIX -DUNIX_AMD64_ABI -DNATIVEAOT -DFEATURE_NATIVEAOT " +
+            "-DFEATURE_MULTITHREADING -DFEATURE_HIJACK -DFEATURE_EVENT_TRACE -DFEATURE_PERFTRACING " +
+            "-DFEATURE_RX_THUNKS -DFEATURE_JAVAMARSHAL -DFEATURE_CONSERVATIVE_GC " +
+            "-Isrc/coreclr/nativeaot/Runtime -Isrc/coreclr/nativeaot/Runtime/amd64 " +
+            "-Isrc/coreclr/inc -Isrc/coreclr/pal/inc -Isrc/coreclr/pal/inc/rt -Isrc/native -Isrc/native/inc " +
+            "$(location unix/AsmOffsets.cpp) > $@"
+        ),
+        "//bazel:linux_arm64": (
+            "clang++ -E -P -std=gnu++17 -DDEBUG -D_DEBUG -DHOST_64BIT -DHOST_ARM64 -DHOST_LINUX -DHOST_UNIX " +
+            "-DTARGET_64BIT -DTARGET_ARM64 -DTARGET_LINUX -DTARGET_UNIX -DNATIVEAOT -DFEATURE_NATIVEAOT " +
+            "-DFEATURE_MULTITHREADING -DFEATURE_HIJACK -DFEATURE_EVENT_TRACE -DFEATURE_PERFTRACING " +
+            "-DFEATURE_RX_THUNKS -DFEATURE_JAVAMARSHAL -DFEATURE_CONSERVATIVE_GC " +
+            "-Isrc/coreclr/nativeaot/Runtime -Isrc/coreclr/nativeaot/Runtime/arm64 " +
+            "-Isrc/coreclr/inc -Isrc/coreclr/pal/inc -Isrc/coreclr/pal/inc/rt -Isrc/native -Isrc/native/inc " +
+            "$(location unix/AsmOffsets.cpp) > $@"
+        ),
+        "//conditions:default": (
+            "clang++ -E -P -std=gnu++17 -DDEBUG -D_DEBUG -DHOST_64BIT -DHOST_APPLE -DHOST_ARM64 -DHOST_OSX -DHOST_UNIX " +
+            "-DTARGET_64BIT -DTARGET_APPLE -DTARGET_ARM64 -DTARGET_OSX -DTARGET_UNIX -DNATIVEAOT -DFEATURE_NATIVEAOT " +
+            "-DFEATURE_MULTITHREADING -DFEATURE_HIJACK -DFEATURE_EVENT_TRACE -DFEATURE_PERFTRACING " +
+            "-DFEATURE_OBJCMARSHAL -DFEATURE_JAVAMARSHAL -DFEATURE_CONSERVATIVE_GC " +
+            "-Isrc/coreclr/nativeaot/Runtime -Isrc/coreclr/nativeaot/Runtime/arm64 " +
+            "-Isrc/coreclr/inc -Isrc/coreclr/pal/inc -Isrc/coreclr/pal/inc/rt -Isrc/native -Isrc/native/inc " +
+            "$(location unix/AsmOffsets.cpp) > $@"
+        ),
+    }),
 )
 
 # Generate AsmOffsets.inc from windows/AsmOffsets.cpp using cl.exe /EP /P /TP
@@ -218,7 +276,15 @@ cc_library(
     ],
 )
 
-NAOT_DEPS = [
+NAOT_DEPS = select({
+    "//bazel:windows": [
+        ":naot_win_headers",
+    ],
+    "//conditions:default": [
+        ":naot_unix_headers",
+        "//src/native/external/llvm-libunwind:llvm_libunwind",
+    ],
+}) + [
     ":naot_runtime_inc",
     ":naot_asmoffsets",
     ":naot_config",
@@ -236,15 +302,7 @@ NAOT_DEPS = [
     "//src/native/containers:dn-containers",
     "//src/native/eventpipe:eventpipe_headers",
     "//src/native/minipal:aotminipal",
-] + select({
-    "//bazel:windows": [
-        ":naot_win_headers",
-    ],
-    "//conditions:default": [
-        ":naot_unix_headers",
-        "//src/native/external/llvm-libunwind:llvm_libunwind",
-    ],
-})
+]
 
 NAOT_COPTS = base_copts() + iquote("src/coreclr/nativeaot/Runtime") + iquote("src/coreclr/nativeaot/Runtime/inc") + iquote("src/coreclr/gc/env") + [
     "-Isrc/coreclr/nativeaot/Runtime",
@@ -362,6 +420,17 @@ NAOT_ARM64_SRCS = [
     "arm64/ThunkPoolThunks.S",
 ]
 
+NAOT_AMD64_UNIX_SRCS = [
+    "//src/coreclr/runtime:amd64/AllocFast.S",
+    "//src/coreclr/runtime:amd64/EHHelpers.S",
+    "//src/coreclr/runtime:amd64/MiscStubs.S",
+    "//src/coreclr/runtime:amd64/WriteBarriers.S",
+    "amd64/DispatchResolve.S",
+    "amd64/ExceptionHandling.S",
+    "amd64/GcProbe.S",
+    "amd64/PInvoke.S",
+]
+
 NAOT_AMD64_MASM_SRCS = [
     "//src/coreclr/runtime:amd64/AllocFast.asm",
     "//src/coreclr/runtime:amd64/EHHelpers.asm",
@@ -443,6 +512,8 @@ NAOT_PLATFORM_SRCS = select({
     "//conditions:default": NAOT_UNIX_SRCS,
 }) + select({
     "//bazel:arm64": NAOT_ARM64_SRCS,
+    "//bazel:linux_x86_64": NAOT_AMD64_UNIX_SRCS,
+    "//bazel:osx_x86_64": NAOT_AMD64_UNIX_SRCS + ["amd64/ThunkPoolThunks.S"],
     "//conditions:default": [],
 })
 
@@ -458,6 +529,7 @@ cc_library(
     conlyopts = base_conlyopts(),
     copts = NAOT_COPTS,
     cxxopts = base_cxxopts(),
+    linkstatic = True,
     local_defines = NAOT_DEFINES,
     textual_hdrs = ["gcinfodecoder.cpp"],
     deps = NAOT_DEPS + NAOT_ASM_DEPS + [
@@ -473,6 +545,7 @@ cc_library(
     conlyopts = base_conlyopts(),
     copts = NAOT_COPTS,
     cxxopts = base_cxxopts(),
+    linkstatic = True,
     local_defines = NAOT_DEFINES + [
         "FEATURE_SVR_GC",
         "SERVER_GC",

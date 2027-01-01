@@ -8,6 +8,10 @@ build:macos --macos_minimum_os=14.0
 build:macos --copt=-mmacosx-version-min=14.0
 build:macos --linkopt=-mmacosx-version-min=14.0
 
+# Linux defaults matching eng/native/configurecompiler.cmake
+build:linux --repo_env=CC=clang
+build:linux --repo_env=CXX=clang++
+
 # Windows defaults matching eng/native/configurecompiler.cmake
 build:windows --features=static_link_msvcrt
 build:windows --features=-parse_headers

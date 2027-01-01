@@ -21,6 +21,11 @@ exports_files([
     "amd64/MiscStubs.asm",
     "amd64/StubDispatch.asm",
     "amd64/WriteBarriers.asm",
+    "amd64/AllocFast.S",
+    "amd64/EHHelpers.S",
+    "amd64/MiscStubs.S",
+    "amd64/StubDispatch.S",
+    "amd64/WriteBarriers.S",
 ])
 
 cc_library(

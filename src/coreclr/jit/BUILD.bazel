@@ -250,6 +250,18 @@ cc_binary(
 )
 
 cc_binary(
+    name = "libclrjit.so",
+    additional_linker_inputs = [":clrjit_exports"],
+    linkopts = [
+        "-Wl,--version-script=$(location :clrjit_exports)",
+        "-Wl,-Bsymbolic",
+        "-Wl,--build-id=sha1",
+    ],
+    linkshared = True,
+    deps = [":clrjit_lib"],
+)
+
+cc_binary(
     name = "clrjit.dll",
     linkopts = JIT_WIN_LINKOPTS,
     linkshared = True,
@@ -261,6 +273,7 @@ alias(
     name = "clrjit",
     actual = select({
         "//bazel:windows": ":clrjit.dll",
+        "//bazel:linux": ":libclrjit.so",
         "//conditions:default": ":libclrjit.dylib",
     }),
 )
@@ -395,6 +408,8 @@ _CROSS_JIT_SPECS = [
             "//bazel:windows_x86_64": ":" + base + "_x64.dll",
             "//bazel:osx_arm64": ":lib" + base + "_arm64.dylib",
             "//bazel:osx_x86_64": ":lib" + base + "_x64.dylib",
+            "//bazel:linux_x86_64": ":lib" + base + "_x64.so",
+            "//bazel:linux_arm64": ":lib" + base + "_arm64.so",
             "//conditions:default": ":lib" + base + "_arm64.dylib",
         }),
     )
