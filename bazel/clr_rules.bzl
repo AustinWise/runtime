@@ -285,7 +285,6 @@ def clr_feature_defines():
     """CoreCLR feature defines matching src/coreclr/clrdefinitions.cmake."""
     return [
         "DEBUGGING_SUPPORTED",
-        "FEATURE_CACHED_INTERFACE_DISPATCH",
         "FEATURE_CODE_VERSIONING",
         "FEATURE_COLD_R2R_CODE",
         "FEATURE_COLLECTIBLE_TYPES",
@@ -383,8 +382,14 @@ def clr_feature_defines():
         ],
         "//conditions:default": [],
     }) + select({
-        "//bazel:config_debug": ["WRITE_BARRIER_CHECK"],
-        "//bazel:config_checked": ["WRITE_BARRIER_CHECK"],
+        "//bazel:config_debug": [
+            "FEATURE_CACHED_INTERFACE_DISPATCH",
+            "WRITE_BARRIER_CHECK",
+        ],
+        "//bazel:config_checked": [
+            "FEATURE_CACHED_INTERFACE_DISPATCH",
+            "WRITE_BARRIER_CHECK",
+        ],
         "//conditions:default": [],
     })
 
@@ -1071,8 +1076,10 @@ exit /b %ERRORLEVEL%
             'REPO_ROOT="$(dirname "$(dirname "$(dirname "$(dirname "$(realpath "{script}")")")")")" && ' +
             'mkdir -p "{out_root}" /tmp/dotnet_bazel_home && ' +
             'if [ -x "$REPO_ROOT/.dotnet/dotnet" ]; then ' +
-            '  DOTNET_CLI_HOME=/tmp/dotnet_bazel_home DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 ' +
-            '  "$REPO_ROOT/.dotnet/dotnet" run --file "{script}" -c Release -- ' +
+            '  USER_HOME="${{HOME:-$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)}}"; ' +
+            '  NUGET_DIR="${{NUGET_PACKAGES:-$USER_HOME/.nuget/packages}}"; ' +
+            '  HOME=/tmp/dotnet_bazel_home NUGET_PACKAGES="$NUGET_DIR" DOTNET_CLI_HOME=/tmp/dotnet_bazel_home DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 ' +
+            '  "$REPO_ROOT/.dotnet/dotnet" run --file "{script}" -c Release -p:NuGetAudit=false -- ' +
             '  --flavor {flavor} --provider {provider} ' +
             '  --manifest "{manifest}" --exclusion-list "{exclusions}" ' +
             '  --output "{out_root}" {extra}; ' +
