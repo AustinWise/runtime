@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "iquote")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -39,18 +39,14 @@ cc_library(
         ],
         allow_empty = True,
     ),
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/binder",
-        "-iquote",
-        "src/coreclr/vm",
-    ],
+    copts = base_copts() + iquote("src/coreclr/binder") + iquote("src/coreclr/vm"),
     cxxopts = base_cxxopts(),
     local_defines = base_defines() + clr_feature_defines() + [
         "PROFILING_SUPPORTED",
     ],
     deps = [
         ":binder_inc",
+        "//src/coreclr/vm:vm_headers",
         "//bazel:version_files",
         "//src/coreclr/debug:debug_inc",
         "//src/coreclr/hosts:hosts_inc",
@@ -61,7 +57,6 @@ cc_library(
         "//src/coreclr/minipal:coreclrminipal",
         "//src/coreclr/nativeresources:nativeresourcestring",
         "//src/coreclr/pal:pal_headers",
-        "//src/coreclr/vm:vm_headers",
         "//src/native:native_inc",
         "//src/native/minipal",
     ],

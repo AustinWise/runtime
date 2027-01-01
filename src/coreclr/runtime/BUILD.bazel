@@ -5,6 +5,7 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "unix/CLREventBase.cpp",
     "unix/CreateDumpLauncher.cpp",
+    "windows/CLREventBase.cpp",
     "CachedInterfaceDispatch.cpp",
     "MathHelpers.cpp",
     "MiscNativeHelpers.cpp",
@@ -15,6 +16,11 @@ exports_files([
     "arm64/MiscStubs.S",
     "arm64/StubDispatch.S",
     "arm64/WriteBarriers.S",
+    "amd64/AllocFast.asm",
+    "amd64/EHHelpers.asm",
+    "amd64/MiscStubs.asm",
+    "amd64/StubDispatch.asm",
+    "amd64/WriteBarriers.asm",
 ])
 
 cc_library(

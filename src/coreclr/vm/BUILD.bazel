@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "cdac_descriptor", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "cdac_descriptor", "clr_feature_defines", "force_include", "h2inc", "masm_library", "text_file")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -11,10 +11,10 @@ exports_files([
 cc_library(
     name = "gcinfodecoder_hdr",
     textual_hdrs = [
+        "common.h",
         "gcinfodecoder.cpp",
         "yieldprocessornormalizedshared.cpp",
     ],
-    includes = ["."],
 )
 
 cc_library(
@@ -29,7 +29,6 @@ cc_library(
         ],
         allow_empty = True,
     ),
-    textual_hdrs = ["gcinfodecoder.cpp"],
     includes = [
         ".",
         "eventing/eventpipe",
@@ -38,6 +37,7 @@ cc_library(
         "//bazel:x86_64": ["amd64"],
         "//conditions:default": [],
     }),
+    textual_hdrs = ["gcinfodecoder.cpp"],
     deps = [
         "//src/coreclr/binder:binder_inc",
         "//src/coreclr/debug/crashreport:crashreport_headers",
@@ -47,6 +47,40 @@ cc_library(
         "//src/coreclr/interpreter:interpreter_inc",
         "//src/coreclr/runtime:runtime_headers",
     ],
+)
+
+VM_EXTRA_DEFINES = select({
+    "//bazel:macos": [],
+    "//conditions:default": ["FEATURE_READONLY_GS_COOKIE"],
+})
+
+h2inc(
+    name = "asmconstants_inc_gen",
+    defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
+        "PROFILING_SUPPORTED",
+    ],
+    hdrs = [
+        "//src/coreclr/inc:clr_inc_files",
+    ],
+    includes = [
+        ".",
+        "amd64",
+        "../inc",
+    ],
+    out = "AsmConstants.inc",
+    src = "amd64/asmconstants.h",
+    deps = [
+        "//src/coreclr/inc:clr_inc_headers",
+    ],
+)
+
+cc_library(
+    name = "asmconstants_inc",
+    hdrs = select({
+        "//bazel:windows_x86_64": [":asmconstants_inc_gen"],
+        "//conditions:default": [],
+    }),
+    includes = ["."],
 )
 
 VM_COMMON_DEPS = [
@@ -85,7 +119,6 @@ VM_CORE_SRCS = [
     "//src/coreclr/runtime:MathHelpers.cpp",
     "//src/coreclr/runtime:MiscNativeHelpers.cpp",
     "//src/coreclr/runtime:ProcessEnvironment.cpp",
-    "//src/coreclr/runtime:SignalSafeThreadMap.cpp",
     "//src/coreclr/gc:gcbridge.cpp",
     "//src/coreclr/gc:gccommon.cpp",
     "//src/coreclr/gc:gcconfig.cpp",
@@ -141,7 +174,6 @@ VM_CORE_SRCS = [
     "coreassemblyspec.cpp",
     "corelib.cpp",
     "corhost.cpp",
-    "crashreportstackwalker.cpp",
     "crst.cpp",
     "customattribute.cpp",
     "custommarshalerinfo.cpp",
@@ -207,7 +239,6 @@ VM_CORE_SRCS = [
     "interopconverter.cpp",
     "interoplibinterface_comwrappers.cpp",
     "interoplibinterface_java.cpp",
-    "interoplibinterface_objc.cpp",
     "interoplibinterface_shared.cpp",
     "interoputil.cpp",
     "interpexec.cpp",
@@ -298,6 +329,39 @@ VM_CORE_SRCS = [
     "zapsig.cpp",
 ]
 
+VM_WIN32_SRCS = [
+    "amsi.cpp",
+    "classcompat.cpp",
+    "clrtocomcall.cpp",
+    "clrvarargs.cpp",
+    "comcache.cpp",
+    "comcallablewrapper.cpp",
+    "comconnectionpoints.cpp",
+    "cominterfacemarshaler.cpp",
+    "commtmemberinfomap.cpp",
+    "comtoclrcall.cpp",
+    "dispatchinfo.cpp",
+    "dispparammarshaler.cpp",
+    "dwreport.cpp",
+    "eventreporter.cpp",
+    "olecontexthelpers.cpp",
+    "olevariant.cpp",
+    "rtlfunctions.cpp",
+    "runtimecallablewrapper.cpp",
+    "stdinterfaces.cpp",
+    "stdinterfaces_wrapper.cpp",
+    "varargsnative.cpp",
+]
+
+VM_UNIX_SRCS = [
+    "//src/coreclr/runtime:SignalSafeThreadMap.cpp",
+    "crashreportstackwalker.cpp",
+]
+
+VM_APPLE_SRCS = [
+    "interoplibinterface_objc.cpp",
+]
+
 VM_ARM64_SRCS = [
     "//src/coreclr/runtime:arm64/AllocFast.S",
     "//src/coreclr/runtime:arm64/EHHelpers.S",
@@ -316,27 +380,91 @@ VM_ARM64_SRCS = [
     "arm64/thunktemplates.S",
 ]
 
+VM_AMD64_CPP_SRCS = [
+    "amd64/cgenamd64.cpp",
+    "amd64/excepamd64.cpp",
+    "amd64/profiler.cpp",
+    "amd64/stublinkeramd64.cpp",
+]
+
+VM_AMD64_MASM_SRCS = [
+    "//src/coreclr/runtime:amd64/AllocFast.asm",
+    "//src/coreclr/runtime:amd64/EHHelpers.asm",
+    "//src/coreclr/runtime:amd64/MiscStubs.asm",
+    "//src/coreclr/runtime:amd64/StubDispatch.asm",
+    "//src/coreclr/runtime:amd64/WriteBarriers.asm",
+    "amd64/AllocSlow.asm",
+    "amd64/AsmHelpers.asm",
+    "amd64/CachedInterfaceDispatchCoreCLR.asm",
+    "amd64/ComCallPreStub.asm",
+    "amd64/Context.asm",
+    "amd64/ExternalMethodFixupThunk.asm",
+    "amd64/JitHelpers_Fast.asm",
+    "amd64/JitHelpers_FastWriteBarriers.asm",
+    "amd64/JitHelpers_Slow.asm",
+    "amd64/PInvokeStubs.asm",
+    "amd64/RedirectedHandledJITCase.asm",
+    "amd64/StubPrecodeDynamicHelpers.asm",
+    "amd64/ThePreStubAMD64.asm",
+    "amd64/UMThunkStub.asm",
+    "amd64/VirtualCallStubAMD64.asm",
+    "amd64/getstate.asm",
+    "amd64/patchedcode.asm",
+    "amd64/thunktemplates.asm",
+]
+
+masm_library(
+    name = "vm_amd64_asm",
+    srcs = select({
+        "//bazel:windows_x86_64": VM_AMD64_MASM_SRCS,
+        "//conditions:default": [],
+    }),
+    defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
+        "GC_DESCRIPTOR",
+        "PROFILING_SUPPORTED",
+    ],
+    includes = [
+        ".",
+        "amd64",
+    ],
+    deps = [
+        ":asmconstants_inc",
+        ":vm_headers",
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/runtime:runtime_headers",
+    ],
+    alwayslink = True,
+)
+
 cc_library(
     name = "cee_wks_core",
     srcs = VM_CORE_SRCS + select({
+        "//bazel:windows": VM_WIN32_SRCS,
+        "//bazel:macos": VM_UNIX_SRCS + VM_APPLE_SRCS,
+        "//conditions:default": VM_UNIX_SRCS,
+    }) + select({
         "//bazel:arm64": VM_ARM64_SRCS,
+        "//bazel:windows_x86_64": VM_AMD64_CPP_SRCS,
         "//conditions:default": [],
     }),
-    textual_hdrs = ["yieldprocessornormalizedshared.cpp"],
     copts = base_copts() + [
         "-Isrc/coreclr/vm",
         "-Isrc/coreclr/vm/eventing/eventpipe",
         "-Isrc/native/libs/System.IO.Compression.Native",
     ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/vm/common.h",
-    ],
-    local_defines = base_defines() + clr_feature_defines() + [
+    cxxopts = base_cxxopts() + force_include("src/coreclr/vm/common.h"),
+    local_defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
         "GC_DESCRIPTOR",
         "PROFILING_SUPPORTED",
     ],
-    deps = VM_COMMON_DEPS,
+    textual_hdrs = [
+        "i386/stublinkerx86.cpp",
+        "yieldprocessornormalizedshared.cpp",
+    ],
+    deps = VM_COMMON_DEPS + select({
+        "//bazel:windows_x86_64": [":vm_amd64_asm"],
+        "//conditions:default": [],
+    }),
     alwayslink = True,
 )
 
@@ -347,17 +475,17 @@ cc_library(
         "codeman.cpp",
         "peimagelayout.cpp",
     ],
-    textual_hdrs = ["yieldprocessornormalizedshared.cpp"],
     copts = base_copts() + [
         "-Isrc/coreclr/vm",
         "-Isrc/coreclr/vm/eventing/eventpipe",
     ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/vm/common.h",
-    ],
-    local_defines = base_defines() + clr_feature_defines() + [
+    cxxopts = base_cxxopts() + force_include("src/coreclr/vm/common.h"),
+    local_defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
         "PROFILING_SUPPORTED",
+    ],
+    textual_hdrs = [
+        "i386/stublinkerx86.cpp",
+        "yieldprocessornormalizedshared.cpp",
     ],
     deps = VM_COMMON_DEPS,
     alwayslink = True,
@@ -390,18 +518,18 @@ VM_GC_SRCS = [
 cc_library(
     name = "vm_gc_wks",
     srcs = VM_GC_SRCS,
-    textual_hdrs = ["yieldprocessornormalizedshared.cpp"],
     copts = base_copts() + [
         "-Isrc/coreclr/vm",
         "-Isrc/coreclr/gc",
     ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/vm/common.h",
-    ],
-    local_defines = base_defines() + clr_feature_defines() + [
+    cxxopts = base_cxxopts() + force_include("src/coreclr/vm/common.h"),
+    local_defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
         "GC_DESCRIPTOR",
         "PROFILING_SUPPORTED",
+    ],
+    textual_hdrs = [
+        "i386/stublinkerx86.cpp",
+        "yieldprocessornormalizedshared.cpp",
     ],
     deps = VM_COMMON_DEPS,
     alwayslink = True,
@@ -410,19 +538,19 @@ cc_library(
 cc_library(
     name = "vm_gc_svr",
     srcs = VM_GC_SRCS,
-    textual_hdrs = ["yieldprocessornormalizedshared.cpp"],
     copts = base_copts() + [
         "-Isrc/coreclr/vm",
         "-Isrc/coreclr/gc",
     ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/vm/common.h",
-    ],
-    local_defines = base_defines() + clr_feature_defines() + [
+    cxxopts = base_cxxopts() + force_include("src/coreclr/vm/common.h"),
+    local_defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
         "GC_DESCRIPTOR",
         "SERVER_GC",
         "PROFILING_SUPPORTED",
+    ],
+    textual_hdrs = [
+        "i386/stublinkerx86.cpp",
+        "yieldprocessornormalizedshared.cpp",
     ],
     deps = VM_COMMON_DEPS,
     alwayslink = True,
@@ -431,35 +559,26 @@ cc_library(
 cc_library(
     name = "eventpipe_gen_objs",
     srcs = ["//src/coreclr/inc:coreclr_eventpipe_gen_srcs"],
-    textual_hdrs = ["yieldprocessornormalizedshared.cpp"],
     copts = base_copts() + [
         "-Isrc/coreclr/vm",
         "-Isrc/coreclr/vm/eventing/eventpipe",
     ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/vm/common.h",
-    ],
-    local_defines = base_defines() + clr_feature_defines() + [
+    cxxopts = base_cxxopts() + force_include("src/coreclr/vm/common.h"),
+    local_defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
         "PROFILING_SUPPORTED",
+    ],
+    textual_hdrs = [
+        "i386/stublinkerx86.cpp",
+        "yieldprocessornormalizedshared.cpp",
     ],
     deps = VM_COMMON_DEPS,
     alwayslink = True,
 )
 
 # Unity-build EventPipe & DiagnosticServer C sources as C++, matching vm/eventing/eventpipe/CMakeLists.txt
-genrule(
+text_file(
     name = "eventpipe_unity_gen",
-    srcs = [
-        "eventing/eventpipe/eventpipeinterface.cpp",
-        "eventing/eventpipe/ep-rt-coreclr.cpp",
-        "eventing/eventpipe/ep-rt-coreclr-wasm-sampling.cpp",
-        "//src/native/eventpipe:dn_diagnosticserver_srcs",
-        "//src/native/eventpipe:dn_eventpipe_srcs",
-    ],
-    outs = ["eventpipe_unity.cpp"],
-    cmd = """
-cat << 'EOF' > $@
+    content = """\
 #include "eventing/eventpipe/eventpipeinterface.cpp"
 #include "eventing/eventpipe/ep-rt-coreclr.cpp"
 #include "eventing/eventpipe/ep-rt-coreclr-wasm-sampling.cpp"
@@ -491,27 +610,27 @@ cat << 'EOF' > $@
 #include "src/native/eventpipe/ep-stream.c"
 #include "src/native/eventpipe/ep-string.c"
 #include "src/native/eventpipe/ep-thread.c"
-EOF
 """,
+    out = "eventpipe_unity.cpp",
 )
 
 cc_library(
     name = "eventpipe_objs",
     srcs = [":eventpipe_unity_gen"],
+    copts = base_copts() + [
+        "-Isrc/coreclr/vm",
+        "-Isrc/coreclr/vm/eventing/eventpipe",
+    ],
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
+        "PROFILING_SUPPORTED",
+    ],
     textual_hdrs = [
         "eventing/eventpipe/eventpipeinterface.cpp",
         "eventing/eventpipe/ep-rt-coreclr.cpp",
         "eventing/eventpipe/ep-rt-coreclr-wasm-sampling.cpp",
         "//src/native/eventpipe:dn_diagnosticserver_srcs",
         "//src/native/eventpipe:dn_eventpipe_srcs",
-    ],
-    copts = base_copts() + [
-        "-Isrc/coreclr/vm",
-        "-Isrc/coreclr/vm/eventing/eventpipe",
-    ],
-    cxxopts = base_cxxopts(),
-    local_defines = base_defines() + clr_feature_defines() + [
-        "PROFILING_SUPPORTED",
     ],
     deps = VM_COMMON_DEPS,
     alwayslink = True,
@@ -535,14 +654,12 @@ cdac_descriptor(
     export_visible = False,
 )
 
-
 CEE_DAC_SRCS = [
     "//src/coreclr/gc:handletable.cpp",
     "//src/coreclr/gc:handletablecore.cpp",
     "//src/coreclr/gc:handletablescan.cpp",
     "//src/coreclr/gc:objecthandle.cpp",
     "appdomain.cpp",
-    "arm64/stubs.cpp",
     "array.cpp",
     "assembly.cpp",
     "assemblybinder.cpp",
@@ -645,19 +762,30 @@ CEE_DAC_SRCS = [
 
 cc_library(
     name = "cee_dac",
-    srcs = CEE_DAC_SRCS,
+    srcs = CEE_DAC_SRCS + select({
+        "//bazel:windows": ["amsi.cpp"],
+        "//conditions:default": [],
+    }) + select({
+        "//bazel:arm64": ["arm64/stubs.cpp"],
+        "//bazel:x86_64": [
+            "amd64/cgenamd64.cpp",
+            "amd64/excepamd64.cpp",
+            "amd64/stublinkeramd64.cpp",
+        ],
+        "//conditions:default": [],
+    }),
     copts = base_copts() + [
         "-Isrc/coreclr/vm",
         "-Isrc/coreclr/vm/eventing/eventpipe",
         "-Isrc/native/libs/System.IO.Compression.Native",
     ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/vm/common.h",
-    ],
-    local_defines = base_defines() + clr_feature_defines() + [
+    cxxopts = base_cxxopts() + force_include("src/coreclr/vm/common.h"),
+    local_defines = base_defines() + clr_feature_defines() + VM_EXTRA_DEFINES + [
         "DACCESS_COMPILE",
     ],
-    textual_hdrs = ["yieldprocessornormalizedshared.cpp"],
+    textual_hdrs = [
+        "i386/stublinkerx86.cpp",
+        "yieldprocessornormalizedshared.cpp",
+    ],
     deps = VM_COMMON_DEPS,
 )

@@ -1,6 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports", "preprocess_def")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -21,8 +21,15 @@ cc_library(
 
 generate_exports(
     name = "clrinterpreter_exports",
-    out = "clrinterpreter.exports",
+    out = "clrinterpreter.unix.exports",
     src = "clrinterpreter_unixexports.src",
+)
+
+preprocess_def(
+    name = "clrinterpreter_def",
+    defines = base_defines() + clr_feature_defines(),
+    out = "clrinterpreter.def",
+    src = "clrinterpreter.exports",
 )
 
 cc_library(
@@ -60,7 +67,7 @@ cc_library(
         ":interpreter_inc",
         "//bazel:version_files",
         "//src/coreclr/debug:debug_inc",
-        "//src/coreclr/gcinfo:gcinfo_unix_arm64",
+        "//src/coreclr/gcinfo:gcinfo_host",
         "//src/coreclr/hosts:hosts_inc",
         "//src/coreclr/inc:clr_inc_headers",
         "//src/coreclr/jit:jit_headers",
@@ -76,6 +83,14 @@ cc_library(
     alwayslink = True,
 )
 
+CLRINTERPRETER_DEPS = [
+    ":clrinterpreter_lib",
+    "//bazel:version_files",
+    "//src/coreclr/gcinfo:gcinfo_host",
+    "//src/native/containers:dn-containers",
+    "//src/native/minipal",
+]
+
 cc_binary(
     name = "libclrinterpreter.dylib",
     additional_linker_inputs = [":clrinterpreter_exports"],
@@ -87,11 +102,23 @@ cc_binary(
         "//conditions:default": [],
     }),
     linkshared = True,
-    deps = [
-        ":clrinterpreter_lib",
-        "//bazel:version_files",
-        "//src/coreclr/gcinfo:gcinfo_unix_arm64",
-        "//src/native/containers:dn-containers",
-        "//src/native/minipal",
+    deps = CLRINTERPRETER_DEPS,
+)
+
+cc_binary(
+    name = "clrinterpreter.dll",
+    linkopts = [
+        "/DEFAULTLIB:kernel32.lib",
     ],
+    linkshared = True,
+    win_def_file = ":clrinterpreter_def",
+    deps = CLRINTERPRETER_DEPS,
+)
+
+alias(
+    name = "clrinterpreter",
+    actual = select({
+        "//bazel:windows": ":clrinterpreter.dll",
+        "//conditions:default": ":libclrinterpreter.dylib",
+    }),
 )

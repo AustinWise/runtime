@@ -1,6 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports", "preprocess_def")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -8,6 +8,15 @@ generate_exports(
     name = "coreclr_exports",
     out = "coreclr.exports",
     src = "//src/coreclr/dlls/mscoree:mscorwks_unixexports.src",
+)
+
+preprocess_def(
+    name = "coreclr_def",
+    defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+    ],
+    out = "coreclr.def",
+    src = "//src/coreclr/dlls/mscoree:mscorwks_ntdef.src",
 )
 
 cc_library(
@@ -48,7 +57,6 @@ CORECLR_DEPS = [
     ":coreclr_entry",
     "//bazel:version_files",
     "//src/coreclr/binder:v3binder",
-    "//src/coreclr/debug/crashreport:inproccrashreporter",
     "//src/coreclr/debug/debug-pal",
     "//src/coreclr/debug/ee:cordbee_wks",
     "//src/coreclr/dlls/mscorrc",
@@ -60,8 +68,6 @@ CORECLR_DEPS = [
     "//src/coreclr/md/enc:mdruntimerw_wks",
     "//src/coreclr/md/runtime:mdruntime_wks",
     "//src/coreclr/minipal:coreclrminipal",
-    "//src/coreclr/nativeresources:nativeresourcestring",
-    "//src/coreclr/pal/src:coreclrpal",
     "//src/coreclr/unwinder:unwinder_wks",
     "//src/coreclr/utilcode",
     "//src/coreclr/vm:cdac_contract_descriptor",
@@ -76,7 +82,14 @@ CORECLR_DEPS = [
     "//src/native/containers:dn-containers",
     "//src/native/libs/System.Globalization.Native",
     "//src/native/minipal",
-]
+] + select({
+    "//bazel:windows": [],
+    "//conditions:default": [
+        "//src/coreclr/debug/crashreport:inproccrashreporter",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal/src:coreclrpal",
+    ],
+})
 
 cc_library(
     name = "coreclr_static",
@@ -112,4 +125,33 @@ cc_binary(
     }),
     linkshared = True,
     deps = CORECLR_DEPS,
+)
+
+cc_binary(
+    name = "coreclr.dll",
+    linkopts = [
+        "/INCREMENTAL:NO",
+        "/CETCOMPAT",
+        "/DEFAULTLIB:kernel32.lib",
+        "/DEFAULTLIB:ntdll.lib",
+        "/DEFAULTLIB:advapi32.lib",
+        "/DEFAULTLIB:ole32.lib",
+        "/DEFAULTLIB:oleaut32.lib",
+        "/DEFAULTLIB:uuid.lib",
+        "/DEFAULTLIB:user32.lib",
+        "/DEFAULTLIB:version.lib",
+        "/DEFAULTLIB:shlwapi.lib",
+        "/DEFAULTLIB:bcrypt.lib",
+    ],
+    linkshared = True,
+    win_def_file = ":coreclr_def",
+    deps = CORECLR_DEPS,
+)
+
+alias(
+    name = "coreclr",
+    actual = select({
+        "//bazel:windows": ":coreclr.dll",
+        "//conditions:default": ":libcoreclr.dylib",
+    }),
 )

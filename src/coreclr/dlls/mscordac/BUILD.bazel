@@ -1,7 +1,7 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports", "preprocess_def")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -11,6 +11,16 @@ generate_exports(
     src = "mscordac_unixexports.src",
 )
 
+preprocess_def(
+    name = "mscordac_def",
+    defines = base_defines() + clr_feature_defines() + [
+        "DACCESS_COMPILE",
+        "FEATURE_NO_HOST",
+    ],
+    out = "mscordac.def",
+    src = "mscordac.src",
+)
+
 cc_library(
     name = "mscordac_entry",
     srcs = ["mscordac.cpp"],
@@ -18,6 +28,7 @@ cc_library(
     cxxopts = base_cxxopts(),
     local_defines = base_defines() + clr_feature_defines() + [
         "DACCESS_COMPILE",
+        "FEATURE_NO_HOST",
         "mscordaccore_EXPORTS",
     ],
     deps = [
@@ -39,6 +50,30 @@ cc_library(
     alwayslink = True,
 )
 
+MSCORDAC_DEPS = [
+    ":mscordac_entry",
+    "//bazel:version_files",
+    "//src/coreclr/debug/daccess",
+    "//src/coreclr/debug/dbgutil",
+    "//src/coreclr/debug/ee:cordbee_dac",
+    "//src/coreclr/inc:corguids",
+    "//src/coreclr/md/compiler:mdcompiler_dac",
+    "//src/coreclr/md/enc:mdruntimerw_dac",
+    "//src/coreclr/md/runtime:mdruntime_dac",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/coreclr/unwinder:unwinder_dac",
+    "//src/coreclr/utilcode:utilcode_dac",
+    "//src/coreclr/vm:cee_dac",
+    "//src/native/minipal",
+] + select({
+    "//bazel:windows": [],
+    "//conditions:default": [
+        "//src/coreclr/dlls/mscorrc",
+        "//src/coreclr/nativeresources:nativeresourcestring",
+        "//src/coreclr/pal/src:coreclrpal",
+    ],
+})
+
 cc_binary(
     name = "libmscordaccore.dylib",
     additional_linker_inputs = [":mscordac_exports"],
@@ -58,25 +93,31 @@ cc_binary(
         "//conditions:default": [],
     }),
     linkshared = True,
-    deps = [
-        ":mscordac_entry",
-        "//bazel:version_files",
-        "//src/coreclr/debug/daccess",
-        "//src/coreclr/debug/dbgutil",
-        "//src/coreclr/debug/ee:cordbee_dac",
-        "//src/coreclr/dlls/mscorrc",
-        "//src/coreclr/inc:corguids",
-        "//src/coreclr/md/compiler:mdcompiler_dac",
-        "//src/coreclr/md/enc:mdruntimerw_dac",
-        "//src/coreclr/md/runtime:mdruntime_dac",
-        "//src/coreclr/minipal:coreclrminipal",
-        "//src/coreclr/nativeresources:nativeresourcestring",
-        "//src/coreclr/pal/src:coreclrpal",
-        "//src/coreclr/unwinder:unwinder_dac",
-        "//src/coreclr/utilcode:utilcode_dac",
-        "//src/coreclr/vm:cee_dac",
-        "//src/native/minipal",
+    deps = MSCORDAC_DEPS,
+)
+
+cc_binary(
+    name = "mscordaccore.dll",
+    linkopts = [
+        "/DEFAULTLIB:kernel32.lib",
+        "/DEFAULTLIB:advapi32.lib",
+        "/DEFAULTLIB:ole32.lib",
+        "/DEFAULTLIB:oleaut32.lib",
+        "/DEFAULTLIB:uuid.lib",
+        "/DEFAULTLIB:user32.lib",
+        "/DEFAULTLIB:version.lib",
     ],
+    linkshared = True,
+    win_def_file = ":mscordac_def",
+    deps = MSCORDAC_DEPS,
+)
+
+alias(
+    name = "mscordaccore",
+    actual = select({
+        "//bazel:windows": ":mscordaccore.dll",
+        "//conditions:default": ":libmscordaccore.dylib",
+    }),
 )
 
 cc_import(

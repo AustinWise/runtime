@@ -1,6 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "cdac_descriptor", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "cdac_descriptor", "clr_feature_defines", "iquote", "win_rc")
 load("//bazel:configure_header.bzl", "configure_header")
 
 package(default_visibility = ["//visibility:public"])
@@ -48,6 +48,18 @@ cc_library(
     name = "gc_config",
     hdrs = [":config_gc_h"],
     strip_include_prefix = "generated",
+)
+
+cc_library(
+    name = "gc_env_headers",
+    hdrs = glob(
+        [
+            "env/**/*.h",
+            "env/**/*.inl",
+        ],
+        allow_empty = True,
+    ),
+    includes = ["env"],
 )
 
 cc_library(
@@ -107,12 +119,15 @@ exports_files([
     "unix/gcenv.unix.cpp",
     "unix/numasupport.cpp",
     "vxsort/dummy.cpp",
+    "windows/gcenv.windows.cpp",
 ])
 
 cc_library(
     name = "gc_pal",
     srcs = select({
-        "//bazel:windows": [],
+        "//bazel:windows": [
+            "windows/gcenv.windows.cpp",
+        ],
         "//conditions:default": [
             "unix/events.cpp",
             "unix/gcenv.unix.cpp",
@@ -120,21 +135,25 @@ cc_library(
         ],
     }),
     hdrs = glob(
-        ["unix/**/*.h"],
+        [
+            "unix/**/*.h",
+            "windows/**/*.h",
+        ],
         allow_empty = True,
     ),
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/gc/env",
+    copts = base_copts() + iquote("src/coreclr/gc/env") + [
         "-Isrc/coreclr/gc",
         "-Isrc/coreclr/gc/env",
-        "-Isrc/coreclr/gc/unix",
-    ],
+    ] + select({
+        "//bazel:windows": ["-Isrc/coreclr/gc/windows"],
+        "//conditions:default": ["-Isrc/coreclr/gc/unix"],
+    }),
     cxxopts = base_cxxopts(),
     local_defines = base_defines() + clr_feature_defines() + [
         "PROFILING_SUPPORTED",
     ],
     deps = [
+        ":gc_env_headers",
         ":gc_config",
         ":gc_headers",
         "//bazel:version_files",
@@ -162,6 +181,17 @@ cc_library(
             "vxsort/machine_traits.neon.cpp",
             "vxsort/smallsort/bitonic_sort.NEON.uint32_t.generated.cpp",
             "vxsort/smallsort/bitonic_sort.scalar.uint64_t.generated.cpp",
+        ],
+        "//bazel:x86_64": [
+            "vxsort/do_vxsort_avx2.cpp",
+            "vxsort/do_vxsort_avx512.cpp",
+            "vxsort/isa_detection.cpp",
+            "vxsort/machine_traits.avx2.cpp",
+            "vxsort/smallsort/avx2_load_mask_tables.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX2.int32_t.generated.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX2.int64_t.generated.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX512.int32_t.generated.cpp",
+            "vxsort/smallsort/bitonic_sort.AVX512.int64_t.generated.cpp",
         ],
         "//conditions:default": [
             "vxsort/isa_detection.cpp",
@@ -248,15 +278,14 @@ STANDALONE_GC_DEFINES = base_defines() + clr_feature_defines() + [
     "VERIFY_HEAP",
 ]
 
-STANDALONE_GC_COPTS = base_copts() + [
+STANDALONE_GC_COPTS = base_copts() + iquote("src/coreclr/gc/env") + [
     "-UWRITE_BARRIER_CHECK",
-    "-iquote",
-    "src/coreclr/gc/env",
     "-Isrc/coreclr/gc",
     "-Isrc/coreclr/gc/env",
 ]
 
 STANDALONE_GC_DEPS = [
+    ":gc_env_headers",
     ":gc_config",
     ":gc_headers",
     "//bazel:version_files",
@@ -315,6 +344,19 @@ cdac_descriptor(
     export_visible = False,
 )
 
+CLRGC_COMMON_DEPS = [
+    ":clrgc_common",
+    ":clrgc_svr",
+    ":clrgc_wks",
+    ":gc_dll_svr_descriptor",
+    ":gc_dll_wks_descriptor",
+    ":gc_pal",
+    ":gc_vxsort",
+    "//bazel:version_files",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/native/minipal",
+]
+
 cc_binary(
     name = "libclrgc.dylib",
     linkopts = select({
@@ -322,17 +364,25 @@ cc_binary(
         "//conditions:default": [],
     }),
     linkshared = True,
-    deps = [
-        ":clrgc_common",
-        ":clrgc_svr",
-        ":clrgc_wks",
-        ":gc_dll_svr_descriptor",
-        ":gc_dll_wks_descriptor",
-        ":gc_pal",
-        ":gc_vxsort",
-        "//bazel:version_files",
-        "//src/native/minipal",
+    deps = CLRGC_COMMON_DEPS,
+)
+
+cc_binary(
+    name = "clrgc.dll",
+    linkopts = [
+        "/DEFAULTLIB:kernel32.lib",
+        "/DEFAULTLIB:advapi32.lib",
     ],
+    linkshared = True,
+    deps = CLRGC_COMMON_DEPS,
+)
+
+alias(
+    name = "clrgc",
+    actual = select({
+        "//bazel:windows": ":clrgc.dll",
+        "//conditions:default": ":libclrgc.dylib",
+    }),
 )
 
 cc_library(
@@ -358,6 +408,19 @@ cc_library(
     alwayslink = True,
 )
 
+CLRGCEXP_COMMON_DEPS = [
+    ":clrgc_common",
+    ":clrgcexp_svr",
+    ":clrgcexp_wks",
+    ":gc_dll_svr_descriptor",
+    ":gc_dll_wks_descriptor",
+    ":gc_pal",
+    ":gc_vxsort",
+    "//bazel:version_files",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/native/minipal",
+]
+
 cc_binary(
     name = "libclrgcexp.dylib",
     linkopts = select({
@@ -365,15 +428,23 @@ cc_binary(
         "//conditions:default": [],
     }),
     linkshared = True,
-    deps = [
-        ":clrgc_common",
-        ":clrgcexp_svr",
-        ":clrgcexp_wks",
-        ":gc_dll_svr_descriptor",
-        ":gc_dll_wks_descriptor",
-        ":gc_pal",
-        ":gc_vxsort",
-        "//bazel:version_files",
-        "//src/native/minipal",
+    deps = CLRGCEXP_COMMON_DEPS,
+)
+
+cc_binary(
+    name = "clrgcexp.dll",
+    linkopts = [
+        "/DEFAULTLIB:kernel32.lib",
+        "/DEFAULTLIB:advapi32.lib",
     ],
+    linkshared = True,
+    deps = CLRGCEXP_COMMON_DEPS,
+)
+
+alias(
+    name = "clrgcexp",
+    actual = select({
+        "//bazel:windows": ":clrgcexp.dll",
+        "//conditions:default": ":libclrgcexp.dylib",
+    }),
 )

@@ -1,46 +1,74 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "pe_module_index")
 
 package(default_visibility = ["//visibility:public"])
 
 genrule(
-    name = "runtimemoduleindex_h",
+    name = "runtimemoduleindex_unix_h",
     srcs = [
         "//src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib",
         "//eng/native:genmoduleindex.sh",
     ],
-    outs = ["generated/runtimemoduleindex.h"],
+    outs = ["generated_unix/runtimemoduleindex.h"],
     cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib) $@",
 )
 
 genrule(
-    name = "dacmoduleindex_h",
+    name = "dacmoduleindex_unix_h",
     srcs = [
         "//src/coreclr/dlls/mscordac:libmscordaccore.dylib",
         "//eng/native:genmoduleindex.sh",
     ],
-    outs = ["generated/dacmoduleindex.h"],
+    outs = ["generated_unix/dacmoduleindex.h"],
     cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordac:libmscordaccore.dylib) $@",
 )
 
 genrule(
-    name = "dbimoduleindex_h",
+    name = "dbimoduleindex_unix_h",
     srcs = [
         "//src/coreclr/dlls/mscordbi:libmscordbi.dylib",
         "//eng/native:genmoduleindex.sh",
     ],
-    outs = ["generated/dbimoduleindex.h"],
+    outs = ["generated_unix/dbimoduleindex.h"],
     cmd = "$(location //eng/native:genmoduleindex.sh) $(location //src/coreclr/dlls/mscordbi:libmscordbi.dylib) $@",
 )
 
+pe_module_index(
+    name = "runtimemoduleindex_win_h",
+    binary = "//src/coreclr/dlls/mscoree/coreclr:coreclr.dll",
+    out = "generated_win/runtimemoduleindex.h",
+)
+
+pe_module_index(
+    name = "dacmoduleindex_win_h",
+    binary = "//src/coreclr/dlls/mscordac:mscordaccore.dll",
+    out = "generated_win/dacmoduleindex.h",
+)
+
+pe_module_index(
+    name = "dbimoduleindex_win_h",
+    binary = "//src/coreclr/dlls/mscordbi:mscordbi.dll",
+    out = "generated_win/dbimoduleindex.h",
+)
+
 cc_library(
-    name = "moduleindex_headers",
+    name = "moduleindex_headers_unix",
     hdrs = [
-        ":dacmoduleindex_h",
-        ":dbimoduleindex_h",
-        ":runtimemoduleindex_h",
+        ":dacmoduleindex_unix_h",
+        ":dbimoduleindex_unix_h",
+        ":runtimemoduleindex_unix_h",
     ],
-    strip_include_prefix = "generated",
+    strip_include_prefix = "generated_unix",
+)
+
+cc_library(
+    name = "moduleindex_headers_win",
+    hdrs = [
+        ":dacmoduleindex_win_h",
+        ":dbimoduleindex_win_h",
+        ":runtimemoduleindex_win_h",
+    ],
+    strip_include_prefix = "generated_win",
 )
 
 cc_library(
@@ -52,7 +80,6 @@ cc_library(
         "PROFILING_SUPPORTED",
     ],
     deps = [
-        ":moduleindex_headers",
         "//bazel:version_files",
         "//src/coreclr/debug:debug_inc",
         "//src/coreclr/inc:clr_inc_headers",
@@ -60,5 +87,9 @@ cc_library(
         "//src/coreclr/pal:pal_headers",
         "//src/native:native_inc",
         "//src/native/minipal",
-    ],
+    ] + select({
+        "//bazel:windows": [":moduleindex_headers_win"],
+        "//conditions:default": [":moduleindex_headers_unix"],
+    }),
+    alwayslink = True,
 )

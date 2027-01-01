@@ -59,6 +59,14 @@ cc_binary(
             "-lpthread",
             "-ldl",
         ],
+        "//bazel:windows": [
+            "/CETCOMPAT",
+            "/DEFAULTLIB:kernel32.lib",
+            "/DEFAULTLIB:advapi32.lib",
+            "/DEFAULTLIB:oleaut32.lib",
+            "/DEFAULTLIB:uuid.lib",
+            "/DEFAULTLIB:user32.lib",
+        ],
         "//conditions:default": [],
     }),
     local_defines = base_defines() + clr_feature_defines() + [

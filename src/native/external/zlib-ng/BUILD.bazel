@@ -8,14 +8,24 @@ configure_header(
     name = "zconf_h",
     out = "generated/zconf.h",
     template = "zconf.h.in",
-    values = {
-        "ZCONF_H": "1",
-        "HAVE_SYS_TYPES_H": "1",
-        "HAVE_STDINT_H": "1",
-        "HAVE_STDDEF_H": "1",
-        "Z_HAVE_UNISTD_H": "1",
-        "Z_PREFIX_STR": "",
-    },
+    values = select({
+        "//bazel:windows": {
+            "ZCONF_H": "1",
+            "HAVE_SYS_TYPES_H": "1",
+            "HAVE_STDINT_H": "1",
+            "HAVE_STDDEF_H": "1",
+            "Z_HAVE_UNISTD_H": "0",
+            "Z_PREFIX_STR": "",
+        },
+        "//conditions:default": {
+            "ZCONF_H": "1",
+            "HAVE_SYS_TYPES_H": "1",
+            "HAVE_STDINT_H": "1",
+            "HAVE_STDDEF_H": "1",
+            "Z_HAVE_UNISTD_H": "1",
+            "Z_PREFIX_STR": "",
+        },
+    }),
 )
 
 configure_header(
@@ -109,22 +119,28 @@ cc_library(
     conlyopts = base_conlyopts(),
     copts = base_copts() + [
         "-Isrc/native/external/zlib-ng",
-        "-Wno-implicit-fallthrough",
-    ],
+    ] + select({
+        "//bazel:windows": ["/wd4127", "/wd4244", "/wd4267"],
+        "//conditions:default": ["-Wno-implicit-fallthrough"],
+    }),
     includes = ["."],
     local_defines = base_defines() + [
-        "HAVE_ATTRIBUTE_ALIGNED",
-        "HAVE_BUILTIN_ASSUME_ALIGNED",
-        "HAVE_BUILTIN_CTZ",
-        "HAVE_BUILTIN_CTZLL",
-        "HAVE_UNISTD_H",
-        "HAVE_VISIBILITY_HIDDEN",
-        "HAVE_VISIBILITY_INTERNAL",
         "WITH_ALL_FALLBACKS",
         "WITH_GZFILEOP",
         "WITH_OPTIM",
         "ZLIB_COMPAT",
     ] + select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "HAVE_ATTRIBUTE_ALIGNED",
+            "HAVE_BUILTIN_ASSUME_ALIGNED",
+            "HAVE_BUILTIN_CTZ",
+            "HAVE_BUILTIN_CTZLL",
+            "HAVE_UNISTD_H",
+            "HAVE_VISIBILITY_HIDDEN",
+            "HAVE_VISIBILITY_INTERNAL",
+        ],
+    }) + select({
         "//bazel:arm64": [
             "ARM_CRC32",
             "ARM_CRC32_INTRIN",

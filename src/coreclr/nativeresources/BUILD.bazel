@@ -10,11 +10,20 @@ exports_files([
 
 cc_library(
     name = "nativeresourcestring",
-    srcs = ["resourcestring.cpp"],
-    hdrs = glob(["*.h"]),
+    srcs = select({
+        "//bazel:windows": [],
+        "//conditions:default": ["resourcestring.cpp"],
+    }),
+    hdrs = select({
+        "//bazel:windows": [],
+        "//conditions:default": glob(["*.h"]),
+    }),
     copts = base_copts(),
     cxxopts = base_cxxopts(),
-    includes = ["."],
+    includes = select({
+        "//bazel:windows": [],
+        "//conditions:default": ["."],
+    }),
     local_defines = base_defines() + clr_feature_defines(),
     deps = [
         "//src/coreclr/inc:clr_inc_headers",

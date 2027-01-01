@@ -6,7 +6,15 @@ package(default_visibility = ["//visibility:public"])
 cc_library(
     name = "coreclrminipal",
     srcs = select({
-        "//bazel:windows": [],
+        "//bazel:windows": [
+            "Windows/dn-stdio.cpp",
+            "Windows/dn-u16.cpp",
+            "Windows/doublemapping.cpp",
+            "Windows/mapping.cpp",
+            "Windows/memory.cpp",
+            "mappingholders.cpp",
+            "//src/coreclr/runtime:windows/CLREventBase.cpp",
+        ],
         "//conditions:default": [
             "Unix/dn-safecrt.cpp",
             "Unix/dn-stdio.cpp",
@@ -20,7 +28,10 @@ cc_library(
         ],
     }),
     hdrs = glob(["**/*.h"]),
-    copts = base_copts(),
+    copts = base_copts() + select({
+        "//bazel:windows": ["/UNOMINMAX"],
+        "//conditions:default": [],
+    }),
     cxxopts = base_cxxopts(),
     includes = ["."],
     local_defines = base_defines(),

@@ -199,12 +199,25 @@
   "moduleExtensions": {
     "//bazel:icu.bzl%icu_ext": {
       "general": {
-        "bzlTransitiveDigest": "izOjS02fwzeoFPj4WP1Xbacd7jfxBZ3v+BQBOvdmgsg=",
+        "bzlTransitiveDigest": "lee2z/zA7GWTQn7tP+RU1G5+YFE1hh6ZB2O4F/3vu+I=",
         "usagesDigest": "Iws3qAgMroxjCX2jz0G639lpIVZverbjV9WntGzfqCs=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "local_icu": {
             "repoRuleId": "@@//bazel:icu.bzl%local_icu",
+            "attributes": {}
+          }
+        }
+      }
+    },
+    "//bazel:win_sdk.bzl%win_sdk_ext": {
+      "general": {
+        "bzlTransitiveDigest": "ei7xgbpqZ5bVpqprKHBF8BJvDU4ZBwHnUDHeSdnoO1U=",
+        "usagesDigest": "gspiDT9xC58vo7ib74dg1nWkDM4qHmsn2xkNbrzk8vM=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "local_win_sdk": {
+            "repoRuleId": "@@//bazel:win_sdk.bzl%local_win_sdk",
             "attributes": {}
           }
         }

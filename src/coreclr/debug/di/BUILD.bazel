@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "force_include", "iquote")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -61,28 +61,32 @@ CORDBDI_DEPS = [
     "//src/native/minipal",
 ]
 
+CORDBDI_COPTS = base_copts() + iquote("src/coreclr/debug/di") + [
+    "-Isrc/coreclr/debug/di",
+] + select({
+    "//bazel:windows": [],
+    "//conditions:default": [
+        "-Wno-format",
+        "-Wno-inconsistent-missing-override",
+    ],
+})
+
 cc_library(
     name = "cordbdi",
     srcs = CORDBDI_SRCS,
     hdrs = CORDBDI_HDRS,
-    textual_hdrs = glob(["**/*.cpp"], exclude = CORDBDI_SRCS),
-    copts = base_copts() + [
-        "-Wno-format",
-        "-Wno-inconsistent-missing-override",
-        "-iquote",
-        "src/coreclr/debug/di",
-        "-Isrc/coreclr/debug/di",
-    ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/debug/di/stdafx.h",
-    ],
+    copts = CORDBDI_COPTS,
+    cxxopts = base_cxxopts() + force_include("src/coreclr/debug/di/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "DBI_COMPILE",
         "FEATURE_METADATA_LOAD_TRUSTED_IMAGES",
         "FEATURE_NO_HOST",
         "PROFILING_SUPPORTED",
     ],
+    textual_hdrs = glob(
+        ["**/*.cpp"],
+        exclude = CORDBDI_SRCS,
+    ),
     deps = CORDBDI_DEPS,
 )
 
@@ -90,18 +94,8 @@ cc_library(
     name = "cordbdi_universal",
     srcs = CORDBDI_SRCS,
     hdrs = CORDBDI_HDRS,
-    textual_hdrs = glob(["**/*.cpp"], exclude = CORDBDI_SRCS),
-    copts = base_copts() + [
-        "-Wno-format",
-        "-Wno-inconsistent-missing-override",
-        "-iquote",
-        "src/coreclr/debug/di",
-        "-Isrc/coreclr/debug/di",
-    ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/debug/di/stdafx.h",
-    ],
+    copts = CORDBDI_COPTS,
+    cxxopts = base_cxxopts() + force_include("src/coreclr/debug/di/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "DBI_COMPILE",
         "FEATURE_METADATA_LOAD_TRUSTED_IMAGES",
@@ -109,5 +103,9 @@ cc_library(
         "MSCORDBI_LINKS_PRIVATE_PAL",
         "PROFILING_SUPPORTED",
     ],
+    textual_hdrs = glob(
+        ["**/*.cpp"],
+        exclude = CORDBDI_SRCS,
+    ),
     deps = CORDBDI_DEPS,
 )

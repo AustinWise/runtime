@@ -34,42 +34,27 @@ event_data_gen(
     exclusions = "//src/coreclr/vm:ClrEtwAllMeta.lst",
     flavor = "coreclr",
     manifest = "//src/coreclr/vm:ClrEtwAll.man",
-    outs = [
-        "clretwallmain.h",
-        "clreventpipewriteevents.h",
-        "clrproviders.h",
-        "clrxplatevents.h",
-        "etmdummy.h",
-        "eventpipe/dotnetruntime.cpp",
-        "eventpipe/dotnetruntimeprivate.cpp",
-        "eventpipe/dotnetruntimerundown.cpp",
-        "eventpipe/dotnetruntimestress.cpp",
-        "eventpipe/eventpipehelpers.cpp",
-    ],
-    provider = "none",
+    provider = select({
+        "//bazel:windows": "etw",
+        "//conditions:default": "none",
+    }),
 )
 
-cc_library(
+alias(
     name = "eventing_headers",
-    hdrs = [
-        ":clretwallmain.h",
-        ":clreventpipewriteevents.h",
-        ":clrproviders.h",
-        ":clrxplatevents.h",
-        ":etmdummy.h",
-    ],
-    includes = ["."],
+    actual = ":coreclr_event_data",
 )
 
 filegroup(
     name = "coreclr_eventpipe_gen_srcs",
-    srcs = [
-        ":eventpipe/dotnetruntime.cpp",
-        ":eventpipe/dotnetruntimeprivate.cpp",
-        ":eventpipe/dotnetruntimerundown.cpp",
-        ":eventpipe/dotnetruntimestress.cpp",
-        ":eventpipe/eventpipehelpers.cpp",
-    ],
+    srcs = [":coreclr_event_data"],
+    output_group = "eventpipe_srcs",
+)
+
+filegroup(
+    name = "coreclr_etw_rc_files",
+    srcs = [":coreclr_event_data"],
+    output_group = "etw_rc_files",
 )
 
 cc_library(

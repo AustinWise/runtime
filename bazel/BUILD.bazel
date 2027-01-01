@@ -1,4 +1,5 @@
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load(":clr_rules.bzl", "version_files")
 
 package(default_visibility = ["//visibility:public"])
@@ -91,6 +92,12 @@ config_setting(
 )
 
 config_setting(
+    name = "windows_checked",
+    constraint_values = ["@platforms//os:windows"],
+    flag_values = {":configuration": "Checked"},
+)
+
+config_setting(
     name = "arm64",
     constraint_values = ["@platforms//cpu:arm64"],
 )
@@ -103,6 +110,21 @@ config_setting(
 exports_files([
     "configure_header.py",
 ])
+
+cc_binary(
+    name = "configure_header_tool",
+    srcs = ["configure_header.c"],
+)
+
+cc_binary(
+    name = "h2inc_tool",
+    srcs = ["h2inc.c"],
+)
+
+cc_binary(
+    name = "pe_index_tool",
+    srcs = ["pe_index.c"],
+)
 
 # Generated version files (_version.c, _version.h, runtime_version.h)
 version_files(

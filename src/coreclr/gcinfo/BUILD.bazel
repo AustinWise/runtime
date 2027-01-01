@@ -46,10 +46,13 @@ GCINFO_DEPS = [
 
 UNDEF_HOST_TARGET = [
     "-UTARGET_64BIT",
+    "-UTARGET_32BIT",
     "-UTARGET_APPLE",
     "-UTARGET_ARM64",
+    "-UTARGET_AMD64",
     "-UTARGET_OSX",
     "-UTARGET_UNIX",
+    "-UTARGET_WINDOWS",
     "-UOSX_ARM64_ABI",
     "-UUNIX_AMD64_ABI",
     "-UUNIX_AMD64_ABI_ITF",
@@ -86,3 +89,14 @@ _GCINFO_VARIANTS = [
     )
     for (name, target_defs, cross) in _GCINFO_VARIANTS
 ]
+
+alias(
+    name = "gcinfo_host",
+    actual = select({
+        "//bazel:windows_x86_64": ":gcinfo_win_x64",
+        "//bazel:osx_arm64": ":gcinfo_unix_arm64",
+        "//bazel:linux_arm64": ":gcinfo_unix_arm64",
+        "//bazel:x86_64": ":gcinfo_unix_x64",
+        "//conditions:default": ":gcinfo_unix_arm64",
+    }),
+)

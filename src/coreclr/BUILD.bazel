@@ -1,7 +1,7 @@
 package(default_visibility = ["//visibility:public"])
 
 # Top-level aggregate targets mirroring CMake components in src/coreclr/components.cmake
-# Build everything produced by `./build.sh -subset Clr.Native` via:
+# Build everything produced by `./build.sh -subset Clr.Native` (or `build.cmd -subset Clr.Native`) via:
 #   bazel build //src/coreclr:clr_native
 
 filegroup(
@@ -16,32 +16,36 @@ filegroup(
 filegroup(
     name = "jit",
     srcs = [
-        "//src/coreclr/jit:libclrjit.dylib",
+        "//src/coreclr/jit:clrjit",
     ],
 )
 
 filegroup(
     name = "alljits",
     srcs = [
-        "//src/coreclr/jit:libclrjit.dylib",
-        "//src/coreclr/jit:libclrjit_universal_arm64_arm64.dylib",
-        "//src/coreclr/jit:libclrjit_universal_arm_arm64.dylib",
-        "//src/coreclr/jit:libclrjit_universal_wasm_arm64.dylib",
-        "//src/coreclr/jit:libclrjit_unix_x64_arm64.dylib",
-        "//src/coreclr/jit:libclrjit_win_x64_arm64.dylib",
-        "//src/coreclr/jit:libclrjit_win_x86_arm64.dylib",
+        "//src/coreclr/jit:clrjit",
+        "//src/coreclr/jit:clrjit_universal_arm64",
+        "//src/coreclr/jit:clrjit_universal_arm",
+        "//src/coreclr/jit:clrjit_universal_wasm",
+        "//src/coreclr/jit:clrjit_unix_x64",
+        "//src/coreclr/jit:clrjit_win_x64",
+        "//src/coreclr/jit:clrjit_win_x86",
     ],
 )
 
 filegroup(
     name = "debug",
     srcs = [
-        "//src/coreclr/debug/createdump",
         "//src/coreclr/debug/runtimeinfo",
-        "//src/coreclr/dlls/mscordac:libmscordaccore.dylib",
-        "//src/coreclr/dlls/mscordbi:libmscordbi.dylib",
-        "//src/coreclr/dlls/mscordbi:libmscordbi_universal.dylib",
-    ],
+        "//src/coreclr/dlls/mscordac:mscordaccore",
+        "//src/coreclr/dlls/mscordbi:mscordbi",
+        "//src/coreclr/dlls/mscordbi:mscordbi_universal",
+    ] + select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "//src/coreclr/debug/createdump",
+        ],
+    }),
 )
 
 filegroup(
@@ -72,9 +76,14 @@ filegroup(
         "//src/coreclr/nativeaot/Runtime:eventpipe-enabled",
         "//src/coreclr/nativeaot/Runtime:standalonegc-disabled",
         "//src/coreclr/nativeaot/Runtime:standalonegc-enabled",
-        "//src/coreclr/tools/aot/jitinterface:libjitinterface_arm64.dylib",
+        "//src/coreclr/tools/aot/jitinterface:jitinterface",
         "//src/native/minipal:aotminipal",
-    ],
+    ] + select({
+        "//bazel:windows": [
+            "//src/coreclr/nativeaot/Bootstrap:dllmain",
+        ],
+        "//conditions:default": [],
+    }),
 )
 
 filegroup(
@@ -84,19 +93,25 @@ filegroup(
         ":hosts",
         ":iltools",
         ":jit",
-        "//src/coreclr/dlls/mscoree/coreclr:libcoreclr.dylib",
-        "//src/coreclr/gc:libclrgc.dylib",
-        "//src/coreclr/gc:libclrgcexp.dylib",
-        "//src/coreclr/interpreter:libclrinterpreter.dylib",
-        "//src/coreclr/nativeresources:nativeresourcestring",
-        "//src/coreclr/pal/src:coreclrpal",
+        "//src/coreclr/dlls/mscoree/coreclr:coreclr",
+        "//src/coreclr/gc:clrgc",
+        "//src/coreclr/gc:clrgcexp",
+        "//src/coreclr/interpreter:clrinterpreter",
         "//src/native/libs/System.Globalization.Native",
         "//src/native/libs/System.IO.Compression.Native",
-        "//src/native/libs/System.IO.Ports.Native",
-        "//src/native/libs/System.Native",
-        "//src/native/libs/System.Net.Security.Native",
-        "//src/native/libs/System.Security.Cryptography.Native.Apple",
-    ],
+    ] + select({
+        "//bazel:windows": [
+            "//src/coreclr/dlls/clretwrc:clretwrc.dll",
+        ],
+        "//conditions:default": [
+            "//src/coreclr/nativeresources:nativeresourcestring",
+            "//src/coreclr/pal/src:coreclrpal",
+            "//src/native/libs/System.IO.Ports.Native",
+            "//src/native/libs/System.Native",
+            "//src/native/libs/System.Net.Security.Native",
+            "//src/native/libs/System.Security.Cryptography.Native.Apple",
+        ],
+    }),
 )
 
 filegroup(

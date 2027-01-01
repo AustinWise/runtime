@@ -1,6 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports", "iquote", "preprocess_def")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -16,6 +16,20 @@ generate_exports(
     src = "//src/coreclr/dlls/mscordbi_universal:mscordbi_universal_unixexports.src",
 )
 
+preprocess_def(
+    name = "mscordbi_def",
+    defines = base_defines() + clr_feature_defines() + ["DBI_COMPILE"],
+    out = "mscordbi.def",
+    src = "mscordbi.src",
+)
+
+preprocess_def(
+    name = "mscordbi_universal_def",
+    defines = base_defines() + clr_feature_defines() + ["DBI_COMPILE"],
+    out = "mscordbi_universal.def",
+    src = "//src/coreclr/dlls/mscordbi_universal:mscordbi_universal.src",
+)
+
 cc_library(
     name = "mscordbi_entry",
     srcs = ["mscordbi.cpp"],
@@ -26,9 +40,7 @@ cc_library(
         ],
         allow_empty = True,
     ),
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/debug/di",
+    copts = base_copts() + iquote("src/coreclr/debug/di") + [
         "-Isrc/coreclr/dlls/mscordbi",
     ],
     cxxopts = base_cxxopts(),
@@ -65,9 +77,7 @@ cc_library(
         ],
         allow_empty = True,
     ),
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/debug/di",
+    copts = base_copts() + iquote("src/coreclr/debug/di") + [
         "-Isrc/coreclr/dlls/mscordbi",
     ],
     cxxopts = base_cxxopts(),
@@ -95,6 +105,30 @@ cc_library(
     alwayslink = True,
 )
 
+MSCORDBI_WIN_LINKOPTS = [
+    "/DEFAULTLIB:kernel32.lib",
+    "/DEFAULTLIB:advapi32.lib",
+    "/DEFAULTLIB:ole32.lib",
+    "/DEFAULTLIB:oleaut32.lib",
+    "/DEFAULTLIB:uuid.lib",
+    "/DEFAULTLIB:user32.lib",
+    "/DEFAULTLIB:version.lib",
+]
+
+MSCORDBI_COMMON_DEPS = [
+    "//bazel:version_files",
+    "//src/coreclr/debug/dbgutil",
+    "//src/coreclr/debug/debug-pal",
+    "//src/coreclr/inc:corguids",
+    "//src/coreclr/md/compiler:mdcompiler_dbi",
+    "//src/coreclr/md/enc:mdruntimerw_dbi",
+    "//src/coreclr/md/runtime:mdruntime_dbi",
+    "//src/coreclr/minipal:coreclrminipal",
+    "//src/coreclr/utilcode:utilcodestaticnohost",
+    "//src/native/containers:dn-containers",
+    "//src/native/minipal",
+]
+
 cc_binary(
     name = "libmscordbi.dylib",
     additional_linker_inputs = [":mscordbi_exports"],
@@ -117,22 +151,30 @@ cc_binary(
     linkshared = True,
     deps = [
         ":mscordbi_entry",
-        "//bazel:version_files",
-        "//src/coreclr/debug/dbgutil",
-        "//src/coreclr/debug/debug-pal",
         "//src/coreclr/debug/di:cordbdi",
         "//src/coreclr/dlls/mscordac:mscordaccore_import",
         "//src/coreclr/dlls/mscorrc",
-        "//src/coreclr/inc:corguids",
-        "//src/coreclr/md/compiler:mdcompiler_dbi",
-        "//src/coreclr/md/enc:mdruntimerw_dbi",
-        "//src/coreclr/md/runtime:mdruntime_dbi",
-        "//src/coreclr/minipal:coreclrminipal",
         "//src/coreclr/nativeresources:nativeresourcestring",
-        "//src/coreclr/utilcode:utilcodestaticnohost",
-        "//src/native/containers:dn-containers",
-        "//src/native/minipal",
-    ],
+    ] + MSCORDBI_COMMON_DEPS,
+)
+
+cc_binary(
+    name = "mscordbi.dll",
+    linkopts = MSCORDBI_WIN_LINKOPTS,
+    linkshared = True,
+    win_def_file = ":mscordbi_def",
+    deps = [
+        ":mscordbi_entry",
+        "//src/coreclr/debug/di:cordbdi",
+    ] + MSCORDBI_COMMON_DEPS,
+)
+
+alias(
+    name = "mscordbi",
+    actual = select({
+        "//bazel:windows": ":mscordbi.dll",
+        "//conditions:default": ":libmscordbi.dylib",
+    }),
 )
 
 cc_binary(
@@ -157,20 +199,28 @@ cc_binary(
     linkshared = True,
     deps = [
         ":mscordbi_universal_entry",
-        "//bazel:version_files",
-        "//src/coreclr/debug/dbgutil",
-        "//src/coreclr/debug/debug-pal",
         "//src/coreclr/debug/di:cordbdi_universal",
         "//src/coreclr/dlls/mscorrc",
-        "//src/coreclr/inc:corguids",
-        "//src/coreclr/md/compiler:mdcompiler_dbi",
-        "//src/coreclr/md/enc:mdruntimerw_dbi",
-        "//src/coreclr/md/runtime:mdruntime_dbi",
-        "//src/coreclr/minipal:coreclrminipal",
         "//src/coreclr/nativeresources:nativeresourcestring",
         "//src/coreclr/pal/src:coreclrpal",
-        "//src/coreclr/utilcode:utilcodestaticnohost",
-        "//src/native/containers:dn-containers",
-        "//src/native/minipal",
-    ],
+    ] + MSCORDBI_COMMON_DEPS,
+)
+
+cc_binary(
+    name = "mscordbi_universal.dll",
+    linkopts = MSCORDBI_WIN_LINKOPTS,
+    linkshared = True,
+    win_def_file = ":mscordbi_universal_def",
+    deps = [
+        ":mscordbi_universal_entry",
+        "//src/coreclr/debug/di:cordbdi",
+    ] + MSCORDBI_COMMON_DEPS,
+)
+
+alias(
+    name = "mscordbi_universal",
+    actual = select({
+        "//bazel:windows": ":mscordbi_universal.dll",
+        "//conditions:default": ":libmscordbi_universal.dylib",
+    }),
 )

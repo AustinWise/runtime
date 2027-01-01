@@ -1,0 +1,41 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//bazel:clr_rules.bzl", "win_rc")
+
+package(default_visibility = ["//visibility:public"])
+
+win_rc(
+    name = "clretwrc_rc",
+    defines = [
+        "FX_VER_INTERNALNAME_STR=clretwrc.dll",
+        "WIN32",
+        "_WIN32",
+        "UNICODE",
+        "_UNICODE",
+    ],
+    hdrs = [
+        "//src/coreclr/inc:clr_inc_files",
+        "//src/coreclr/inc:coreclr_etw_rc_files",
+        "//src/coreclr/pal:pal_prebuilt_inc_files",
+    ],
+    includes = [
+        "../../inc",
+        "../../pal/prebuilt/inc",
+    ],
+    src = "clretwrc.rc",
+    deps = [
+        "//bazel:version_files",
+        "//src/coreclr/inc:eventing_headers",
+    ],
+)
+
+cc_binary(
+    name = "clretwrc.dll",
+    linkopts = [
+        "/NOENTRY",
+        "/DLL",
+    ],
+    linkshared = True,
+    deps = [
+        ":clretwrc_rc",
+    ],
+)

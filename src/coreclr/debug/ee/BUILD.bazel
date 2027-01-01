@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "force_include", "iquote", "masm_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -24,6 +24,12 @@ CORDBEE_ARM64_SRCS = [
     "arm64/walker.cpp",
 ]
 
+CORDBEE_AMD64_CPP_SRCS = [
+    "amd64/primitives.cpp",
+    "amd64/regdisplayhelper.cpp",
+    "amd64/walker.cpp",
+]
+
 CORDBEE_HDRS = glob(
     [
         "**/*.h",
@@ -39,23 +45,36 @@ cc_library(
     includes = ["."],
 )
 
+masm_library(
+    name = "cordbee_wks_asm",
+    srcs = select({
+        "//bazel:windows_x86_64": ["amd64/dbghelpers.asm"],
+        "//conditions:default": [],
+    }),
+    defines = base_defines() + clr_feature_defines() + [
+        "PROFILING_SUPPORTED",
+        "FEATURE_NO_HOST",
+    ],
+    deps = [
+        "//src/coreclr/inc:clr_inc_headers",
+        "//src/coreclr/runtime:runtime_headers",
+        "//src/coreclr/vm:asmconstants_inc",
+        "//src/coreclr/vm:vm_headers",
+    ],
+    alwayslink = True,
+)
+
 cc_library(
     name = "cordbee_wks",
     srcs = CORDBEE_COMMON_SRCS + select({
         "//bazel:arm64": CORDBEE_ARM64_SRCS,
+        "//bazel:windows_x86_64": CORDBEE_AMD64_CPP_SRCS,
+        "//bazel:x86_64": CORDBEE_AMD64_CPP_SRCS + ["amd64/dbghelpers.S"],
         "//conditions:default": [],
     }),
     hdrs = CORDBEE_HDRS,
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/debug/ee",
-        "-iquote",
-        "src/coreclr/vm",
-    ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/debug/ee/stdafx.h",
-    ],
+    copts = base_copts() + iquote("src/coreclr/debug/ee") + iquote("src/coreclr/vm"),
+    cxxopts = base_cxxopts() + force_include("src/coreclr/debug/ee/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "PROFILING_SUPPORTED",
     ],
@@ -76,7 +95,10 @@ cc_library(
         "//src/coreclr/runtime:runtime_headers",
         "//src/native:native_inc",
         "//src/native/minipal",
-    ],
+    ] + select({
+        "//bazel:windows_x86_64": [":cordbee_wks_asm"],
+        "//conditions:default": [],
+    }),
     alwayslink = True,
 )
 
@@ -90,16 +112,8 @@ cc_library(
         "functioninfo.cpp",
     ],
     hdrs = CORDBEE_HDRS,
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/debug/ee",
-        "-iquote",
-        "src/coreclr/vm",
-    ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/debug/ee/stdafx.h",
-    ],
+    copts = base_copts() + iquote("src/coreclr/debug/ee") + iquote("src/coreclr/vm"),
+    cxxopts = base_cxxopts() + force_include("src/coreclr/debug/ee/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "DACCESS_COMPILE",
     ],

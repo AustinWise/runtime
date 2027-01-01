@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "force_include", "iquote")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -21,7 +21,6 @@ cc_library(
 cc_library(
     name = "daccess",
     srcs = [
-        "arm64/primitives.cpp",
         "cdac.cpp",
         "daccess.cpp",
         "dacdbiimpl.cpp",
@@ -38,20 +37,21 @@ cc_library(
         "request_svr.cpp",
         "stack.cpp",
         "task.cpp",
-    ],
+    ] + select({
+        "//bazel:arm64": ["arm64/primitives.cpp"],
+        "//bazel:x86_64": ["amd64/primitives.cpp"],
+        "//conditions:default": [],
+    }),
     hdrs = DACCESS_HDRS,
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/debug/daccess",
-        "-iquote",
-        "src/coreclr/vm",
+    copts = base_copts() + iquote("src/coreclr/debug/daccess") + iquote("src/coreclr/vm") + [
         "-Isrc/coreclr/debug/daccess",
         "-Isrc/coreclr/vm",
-    ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/debug/daccess/stdafx.h",
-    ],
+    ] + select({
+        "//bazel:arm64": ["-Isrc/coreclr/debug/daccess/arm64"],
+        "//bazel:x86_64": ["-Isrc/coreclr/debug/daccess/amd64"],
+        "//conditions:default": [],
+    }),
+    cxxopts = base_cxxopts() + force_include("src/coreclr/debug/daccess/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "DACCESS_COMPILE",
         "FEATURE_METADATA_INTERNAL_APIS",

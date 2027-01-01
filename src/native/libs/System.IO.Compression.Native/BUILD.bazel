@@ -8,19 +8,27 @@ cc_library(
     srcs = [
         "entrypoints.c",
         "pal_zlib.c",
-    ],
+    ] + select({
+        "//bazel:windows": ["zlib_allocator_win.c"],
+        "//conditions:default": [],
+    }),
     hdrs = glob(["*.h"]),
-    conlyopts = [
-        "-std=gnu99",
-        "-Wno-declaration-after-statement",
-    ],
+    conlyopts = select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "-std=gnu99",
+            "-Wno-declaration-after-statement",
+        ],
+    }),
     copts = base_copts() + ["-Isrc/native/libs/System.IO.Compression.Native"],
     includes = ["."],
     local_defines = base_defines() + [
         "PALEXPORT=EXTERN_C",
-        "__APPLE_USE_RFC_3542",
         "STATIC_LIBS_ONLY",
-    ],
+    ] + select({
+        "//bazel:macos": ["__APPLE_USE_RFC_3542"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//src/native:native_inc",
         "//src/native/external/brotli:brotlicommon",

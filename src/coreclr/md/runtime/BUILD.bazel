@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "force_include")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -37,10 +37,7 @@ cc_library(
     srcs = MDRUNTIME_SRCS,
     hdrs = MDRUNTIME_HDRS,
     copts = base_copts() + ["-Isrc/coreclr/md/runtime"],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/md/runtime/stdafx.h",
-    ],
+    cxxopts = base_cxxopts() + force_include("src/coreclr/md/runtime/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "FEATURE_METADATA_EMIT",
         "FEATURE_METADATA_EMIT_ALL",
@@ -89,10 +86,7 @@ cc_library(
     srcs = MDRUNTIME_SRCS,
     hdrs = MDRUNTIME_HDRS,
     copts = base_copts() + ["-Isrc/coreclr/md/runtime"],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/md/runtime/stdafx.h",
-    ],
+    cxxopts = base_cxxopts() + force_include("src/coreclr/md/runtime/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "FEATURE_METADATA_EMIT",
         "FEATURE_METADATA_INTERNAL_APIS",
@@ -111,10 +105,7 @@ cc_library(
     srcs = MDRUNTIME_SRCS,
     hdrs = MDRUNTIME_HDRS,
     copts = base_copts() + ["-Isrc/coreclr/md/runtime"],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/md/runtime/stdafx.h",
-    ],
+    cxxopts = base_cxxopts() + force_include("src/coreclr/md/runtime/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "DACCESS_COMPILE",
         "FEATURE_METADATA_EMIT",
@@ -132,10 +123,7 @@ cc_library(
     srcs = MDRUNTIME_SRCS,
     hdrs = MDRUNTIME_HDRS,
     copts = base_copts() + ["-Isrc/coreclr/md/runtime"],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/md/runtime/stdafx.h",
-    ],
+    cxxopts = base_cxxopts() + force_include("src/coreclr/md/runtime/stdafx.h"),
     local_defines = base_defines() + clr_feature_defines() + [
         "DBI_COMPILE",
         "FEATURE_METADATA_EMIT",

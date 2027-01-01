@@ -10,6 +10,10 @@ configure_header(
     out = "generated/config.h",
     template = "config.h.in",
     values = select({
+        "//bazel:windows": {
+            "HAVE_UDAT_STANDALONE_SHORTER_WEEKDAYS": "1",
+            "HAVE_UCOL_CLONE": "1",
+        },
         "//bazel:macos": {
             "HAVE_UDAT_STANDALONE_SHORTER_WEEKDAYS": "1",
             "HAVE_UCOL_CLONE": "1",
@@ -30,9 +34,9 @@ cc_library(
 GLOB_DEFINES = base_defines() + [
     "PALEXPORT=EXTERN_C",
     "U_DISABLE_RENAMING",
-    "__APPLE_USE_RFC_3542",
 ] + select({
     "//bazel:macos": [
+        "__APPLE_USE_RFC_3542",
         'OSX_ICU_LIBRARY_PATH=\\"/usr/lib/libicucore.dylib\\"',
     ],
     "//conditions:default": [],
@@ -88,19 +92,29 @@ cc_library(
         "pal_timeZoneInfo.c",
     ],
     hdrs = glob(["*.h"]),
-    conlyopts = [
-        "-std=gnu99",
-        "-Wno-declaration-after-statement",
-    ],
+    conlyopts = select({
+        "//bazel:windows": ["/TP"],
+        "//conditions:default": [
+            "-std=gnu99",
+            "-Wno-declaration-after-statement",
+        ],
+    }),
     copts = base_copts(),
     includes = ["."],
     local_defines = GLOB_DEFINES,
     deps = [
-        ":System.Globalization.Native.objc",
         ":glob_config",
         "//src/native:native_inc",
         "//src/native/libs/Common:common_headers",
         "//src/native/minipal:minipal_headers",
-        "@local_icu//:icu_headers",
-    ],
+    ] + select({
+        "//bazel:macos": [
+            ":System.Globalization.Native.objc",
+            "@local_icu//:icu_headers",
+        ],
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "@local_icu//:icu_headers",
+        ],
+    }),
 )

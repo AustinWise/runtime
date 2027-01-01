@@ -1,6 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_cxxopts", "base_defines", "generate_exports")
+load("//bazel:clr_rules.bzl", "base_conlyopts", "base_copts", "base_cxxopts", "base_defines", "generate_exports", "iquote")
 load("//bazel:configure_header.bzl", "configure_header")
 
 package(default_visibility = ["//visibility:public"])
@@ -33,6 +33,13 @@ configure_header(
             "CURRENT_ARCH_NAME": "x64",
             "CURRENT_ARCH_NAME_UPPER": "X64",
         },
+        "//bazel:windows_x86_64": {
+            "REPO_COMMIT_HASH": "0000000000000000000000000000000000000000",
+            "FALLBACK_HOST_OS": "win",
+            "CURRENT_OS_NAME": "win",
+            "CURRENT_ARCH_NAME": "x64",
+            "CURRENT_ARCH_NAME_UPPER": "X64",
+        },
         "//conditions:default": {
             "REPO_COMMIT_HASH": "0000000000000000000000000000000000000000",
             "FALLBACK_HOST_OS": "unix",
@@ -57,7 +64,7 @@ configure_header(
             "HAVE_GETAUXVAL": "1",
         },
         "//conditions:default": {
-            "HAVE_DIRENT_D_TYPE": "1",
+            "HAVE_DIRENT_D_TYPE": "0",
             "HAVE_GETAUXVAL": "0",
         },
     }),
@@ -80,12 +87,19 @@ COREHOST_DEFINES = base_defines() + [
     "CORECLR_EMBEDDED",
     "FEATURE_APPHOST=1",
     "FEATURE_STATICALLY_LINKED",
-    "FEATURE_STATIC_CREATEDUMP",
     "FEATURE_STATIC_HOST=1",
     "NATIVE_LIBS_EMBEDDED",
     "RAPIDJSON_HAS_CXX17",
     "__STDC_FORMAT_MACROS",
-]
+] + select({
+    "//bazel:windows": [
+        "UNICODE",
+        "_UNICODE",
+    ],
+    "//conditions:default": [
+        "FEATURE_STATIC_CREATEDUMP",
+    ],
+})
 
 COREHOST_HDRS = glob(
     [
@@ -101,19 +115,23 @@ cc_library(
     srcs = [
         "fxr/fx_ver.cpp",
         "hostmisc/fx_ver.c",
-        "hostmisc/pal.unix.c",
-        "hostmisc/pal.unix.cpp",
         "hostmisc/trace.c",
         "hostmisc/utils.c",
         "hostmisc/utils.cpp",
-    ],
+    ] + select({
+        "//bazel:windows": [
+            "hostmisc/longfile.windows.cpp",
+            "hostmisc/pal.windows.c",
+            "hostmisc/pal.windows.cpp",
+        ],
+        "//conditions:default": [
+            "hostmisc/pal.unix.c",
+            "hostmisc/pal.unix.cpp",
+        ],
+    }),
     hdrs = COREHOST_HDRS,
     conlyopts = base_conlyopts(),
-    copts = base_copts() + [
-        "-iquote",
-        "src/native/corehost/hostmisc",
-        "-iquote",
-        "src/native/corehost",
+    copts = base_copts() + iquote("src/native/corehost/hostmisc") + iquote("src/native/corehost") + [
         "-Isrc/native/corehost",
         "-Isrc/native/corehost/hostmisc",
         "-Isrc/native/corehost/fxr",
@@ -179,14 +197,16 @@ cc_binary(
         "roll_forward_option.cpp",
         "runtime_config.cpp",
         "version_compatibility_range.cpp",
-    ],
-    additional_linker_inputs = [":singlefilehost_exports"],
+    ] + select({
+        "//bazel:windows": ["apphost/apphost.windows.c"],
+        "//conditions:default": [],
+    }),
+    additional_linker_inputs = select({
+        "//bazel:windows": ["apphost/static/singlefilehost.def"],
+        "//conditions:default": [":singlefilehost_exports"],
+    }),
     conlyopts = base_conlyopts(),
-    copts = base_copts() + [
-        "-iquote",
-        "src/native/corehost/hostmisc",
-        "-iquote",
-        "src/native/corehost",
+    copts = base_copts() + iquote("src/native/corehost/hostmisc") + iquote("src/native/corehost") + [
         "-Isrc/native/corehost",
         "-Isrc/native/corehost/apphost",
         "-Isrc/native/corehost/apphost/static",
@@ -222,6 +242,24 @@ cc_binary(
             "System",
             "-lm",
         ],
+        "//bazel:windows": [
+            "/DEF:$(location apphost/static/singlefilehost.def)",
+            "/INCREMENTAL:NO",
+            "/MANIFEST:NO",
+            "/CETCOMPAT",
+            "/DEFAULTLIB:kernel32.lib",
+            "/DEFAULTLIB:ntdll.lib",
+            "/DEFAULTLIB:advapi32.lib",
+            "/DEFAULTLIB:ole32.lib",
+            "/DEFAULTLIB:oleaut32.lib",
+            "/DEFAULTLIB:uuid.lib",
+            "/DEFAULTLIB:user32.lib",
+            "/DEFAULTLIB:version.lib",
+            "/DEFAULTLIB:shlwapi.lib",
+            "/DEFAULTLIB:shell32.lib",
+            "/DEFAULTLIB:bcrypt.lib",
+            "/DEFAULTLIB:crypt32.lib",
+        ],
         "//conditions:default": [
             "-lpthread",
             "-ldl",
@@ -235,17 +273,22 @@ cc_binary(
         ":corehost_gen_headers",
         ":hostmisc",
         "//bazel:version_files",
-        "//src/coreclr/debug/createdump:createdump_static",
         "//src/coreclr/debug/dbgutil",
         "//src/coreclr/debug/runtimeinfo",
         "//src/coreclr/dlls/mscoree/coreclr:coreclr_static",
+        "//src/coreclr/gcinfo:gcinfo_host",
         "//src/native:native_inc",
         "//src/native/external/rapidjson",
         "//src/native/libs/System.Globalization.Native",
         "//src/native/libs/System.IO.Compression.Native",
-        "//src/native/libs/System.Native",
-        "//src/native/libs/System.Net.Security.Native",
-        "//src/native/libs/System.Security.Cryptography.Native.Apple",
         "//src/native/minipal",
-    ],
+    ] + select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "//src/coreclr/debug/createdump:createdump_static",
+            "//src/native/libs/System.Native",
+            "//src/native/libs/System.Net.Security.Native",
+            "//src/native/libs/System.Security.Cryptography.Native.Apple",
+        ],
+    }),
 )

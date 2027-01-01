@@ -14,12 +14,28 @@ cc_library(
     cxxopts = base_cxxopts(),
     local_defines = base_defines() + [
         "FEATURE_JAVAMARSHAL",
-        "FEATURE_OBJCMARSHAL",
         "NATIVEAOT_DLL",
-    ],
+    ] + select({
+        "//bazel:macos": ["FEATURE_OBJCMARSHAL"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//src/native:native_inc",
         "//src/native/minipal:minipal_headers",
+    ],
+)
+
+cc_library(
+    name = "dllmain",
+    srcs = select({
+        "//bazel:windows": ["dllmain/dllmain.cpp"],
+        "//conditions:default": [],
+    }),
+    copts = base_copts(),
+    cxxopts = base_cxxopts(),
+    local_defines = base_defines(),
+    deps = [
+        "//src/native:native_inc",
     ],
 )
 

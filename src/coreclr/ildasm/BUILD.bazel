@@ -1,6 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "native_resources")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "iquote", "native_resources", "win_rc")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -35,15 +35,52 @@ native_resources(
     target_name = "dasm_rc",
 )
 
+win_rc(
+    name = "dasm_win_rc",
+    defines = [
+        "FEATURE_CORECLR",
+        "WIN32",
+        "_WIN32",
+        "UNICODE",
+        "_UNICODE",
+        "FX_VER_INTERNALNAME_STR=ildasm.exe",
+    ],
+    hdrs = glob(
+        [
+            "*.rc",
+            "*.h",
+            "*.ico",
+            "*.bmp",
+        ],
+        exclude = ["dasm.rc"],
+        allow_empty = True,
+    ) + [
+        "//src/coreclr/inc:clr_inc_files",
+        "//src/coreclr/pal:pal_prebuilt_inc_files",
+    ],
+    includes = [
+        ".",
+        "../inc",
+        "../pal/prebuilt/inc",
+        "../pal/prebuilt/corerror",
+    ],
+    src = "dasm.rc",
+    deps = ["//bazel:version_files"],
+)
+
 cc_library(
     name = "dasm_rc",
-    srcs = [":dasm_rc_src_gen"],
+    srcs = select({
+        "//bazel:windows": [],
+        "//conditions:default": [":dasm_rc_src_gen"],
+    }),
     copts = base_copts(),
     cxxopts = base_cxxopts(),
     local_defines = base_defines() + clr_feature_defines(),
-    deps = [
-        "//src/coreclr/nativeresources:nativeresourcestring",
-    ],
+    deps = select({
+        "//bazel:windows": [":dasm_win_rc"],
+        "//conditions:default": ["//src/coreclr/nativeresources:nativeresourcestring"],
+    }),
     alwayslink = True,
 )
 
@@ -68,9 +105,7 @@ cc_binary(
         ],
         allow_empty = True,
     ),
-    copts = base_copts() + [
-        "-iquote",
-        "src/coreclr/ildasm",
+    copts = base_copts() + iquote("src/coreclr/ildasm") + [
         "-Isrc/coreclr/ildasm",
     ],
     cxxopts = base_cxxopts(),
@@ -85,6 +120,18 @@ cc_binary(
             "Security",
             "-framework",
             "System",
+        ],
+        "//bazel:windows": [
+            "/DEFAULTLIB:kernel32.lib",
+            "/DEFAULTLIB:advapi32.lib",
+            "/DEFAULTLIB:ole32.lib",
+            "/DEFAULTLIB:oleaut32.lib",
+            "/DEFAULTLIB:uuid.lib",
+            "/DEFAULTLIB:user32.lib",
+            "/DEFAULTLIB:version.lib",
+            "/DEFAULTLIB:shlwapi.lib",
+            "/DEFAULTLIB:bcrypt.lib",
+            "/DEFAULTLIB:shell32.lib",
         ],
         "//conditions:default": [
             "-lpthread",
@@ -105,7 +152,6 @@ cc_binary(
         ":dasm_rc",
         "//bazel:version_files",
         "//src/coreclr/debug:debug_inc",
-        "//src/coreclr/dlls/mscorrc",
         "//src/coreclr/hosts:hosts_inc",
         "//src/coreclr/inc:clr_inc_headers",
         "//src/coreclr/inc:corguids",
@@ -115,12 +161,17 @@ cc_binary(
         "//src/coreclr/md/enc:mdruntimerw_nohost",
         "//src/coreclr/md/runtime:mdruntime_nohost",
         "//src/coreclr/minipal:coreclrminipal",
-        "//src/coreclr/nativeresources:nativeresourcestring",
         "//src/coreclr/pal:pal_headers",
-        "//src/coreclr/pal/src:coreclrpal",
         "//src/coreclr/tools/metainfo:metainfo_headers",
         "//src/coreclr/utilcode:utilcodestaticnohost",
         "//src/native:native_inc",
         "//src/native/minipal",
-    ],
+    ] + select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "//src/coreclr/dlls/mscorrc",
+            "//src/coreclr/nativeresources:nativeresourcestring",
+            "//src/coreclr/pal/src:coreclrpal",
+        ],
+    }),
 )

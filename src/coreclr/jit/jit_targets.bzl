@@ -2,20 +2,36 @@
 
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "force_include")
 
 UNDEF_HOST_TARGET = [
     "-UTARGET_64BIT",
+    "-UTARGET_32BIT",
     "-UTARGET_APPLE",
     "-UTARGET_ARM64",
+    "-UTARGET_AMD64",
     "-UTARGET_OSX",
     "-UTARGET_UNIX",
+    "-UTARGET_WINDOWS",
     "-UOSX_ARM64_ABI",
     "-UUNIX_AMD64_ABI",
     "-UUNIX_AMD64_ABI_ITF",
     "-UFEATURE_EMULATE_SINGLESTEP",
     "-UFEATURE_USE_SOFTWARE_WRITE_WATCH_FOR_GC_HEAP",
     "-UFEATURE_MANUALLY_MANAGED_CARD_BUNDLES",
+]
+
+JIT_WIN_LINKOPTS = [
+    "/DEFAULTLIB:kernel32.lib",
+    "/DEFAULTLIB:advapi32.lib",
+    "/DEFAULTLIB:ole32.lib",
+    "/DEFAULTLIB:oleaut32.lib",
+    "/DEFAULTLIB:uuid.lib",
+    "/DEFAULTLIB:user32.lib",
+    "/DEFAULTLIB:version.lib",
+    "/DEFAULTLIB:shlwapi.lib",
+    "/DEFAULTLIB:bcrypt.lib",
+    "/DEFAULTLIB:crypt32.lib",
 ]
 
 def cross_jit(name, srcs, hdrs, gcinfo_dep, target_defs):
@@ -26,12 +42,14 @@ def cross_jit(name, srcs, hdrs, gcinfo_dep, target_defs):
         copts = base_copts() + UNDEF_HOST_TARGET + [
             "-Isrc/coreclr/jit",
             "-Isrc/coreclr/jit/jitstd",
-        ] + ["-D" + d for d in target_defs],
-        cxxopts = base_cxxopts() + [
-            "-include",
-            "src/coreclr/jit/jitpch.h",
-            "-Wno-extra-tokens",
-        ],
+        ] + ["-D" + d for d in target_defs] + select({
+            "//bazel:windows": ["/permissive-"],
+            "//conditions:default": [],
+        }),
+        cxxopts = base_cxxopts() + force_include("src/coreclr/jit/jitpch.h") + select({
+            "//bazel:windows": [],
+            "//conditions:default": ["-Wno-extra-tokens"],
+        }),
         local_defines = base_defines() + clr_feature_defines() + [
             "JIT_BUILD",
             "SELF_NO_HOST",
@@ -43,7 +61,6 @@ def cross_jit(name, srcs, hdrs, gcinfo_dep, target_defs):
         deps = [
             "//bazel:version_files",
             "//src/coreclr/debug:debug_inc",
-            "//src/coreclr/dlls/mscorrc",
             gcinfo_dep,
             "//src/coreclr/hosts:hosts_inc",
             "//src/coreclr/inc:clr_inc_headers",
@@ -51,11 +68,16 @@ def cross_jit(name, srcs, hdrs, gcinfo_dep, target_defs):
             "//src/coreclr/jitshared:jitshared_headers",
             "//src/coreclr/md:md_inc",
             "//src/coreclr/minipal:coreclrminipal",
-            "//src/coreclr/nativeresources:nativeresourcestring",
             "//src/coreclr/pal:pal_headers",
             "//src/native:native_inc",
             "//src/native/minipal",
-        ],
+        ] + select({
+            "//bazel:windows": [],
+            "//conditions:default": [
+                "//src/coreclr/dlls/mscorrc",
+                "//src/coreclr/nativeresources:nativeresourcestring",
+            ],
+        }),
         alwayslink = True,
     )
 
@@ -70,5 +92,13 @@ def cross_jit(name, srcs, hdrs, gcinfo_dep, target_defs):
             "//conditions:default": [],
         }),
         linkshared = True,
+        deps = [":" + name + "_lib"],
+    )
+
+    cc_binary(
+        name = name + ".dll",
+        linkopts = JIT_WIN_LINKOPTS,
+        linkshared = True,
+        win_def_file = ":clrjit_def",
         deps = [":" + name + "_lib"],
     )

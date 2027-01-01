@@ -3,8 +3,10 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
+    "Native.rc",
     "exports.cpp",
     "mscoree.cpp",
+    "mscorwks_ntdef.src",
     "mscorwks_unixexports.src",
 ])
 

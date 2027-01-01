@@ -35,11 +35,17 @@ filegroup(
 
 cc_library(
     name = "pal_headers",
-    hdrs = [":pal_inc_files"],
-    includes = [
-        "inc",
-        "inc/rt",
-    ],
+    hdrs = select({
+        "//bazel:windows": [],
+        "//conditions:default": [":pal_inc_files"],
+    }),
+    includes = select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "inc",
+            "inc/rt",
+        ],
+    }),
     deps = [
         ":pal_prebuilt_inc",
         "//src/coreclr/runtime:runtime_headers",

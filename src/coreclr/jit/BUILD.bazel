@@ -1,7 +1,7 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "generate_exports")
-load(":jit_targets.bzl", "cross_jit")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "clr_feature_defines", "force_include", "generate_exports", "preprocess_def")
+load(":jit_targets.bzl", "JIT_WIN_LINKOPTS", "cross_jit")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -28,6 +28,13 @@ generate_exports(
     name = "clrjit_exports",
     out = "clrjit.exports",
     src = "ClrJit.PAL.exports",
+)
+
+preprocess_def(
+    name = "clrjit_def",
+    defines = base_defines() + clr_feature_defines() + ["JIT_BUILD"],
+    out = "ClrJit.exports.def",
+    src = "ClrJit.exports",
 )
 
 CLRJIT_COMMON_SRCS = [
@@ -150,31 +157,50 @@ CLRJIT_ARM64_SRCS = [
     "unwindarmarch.cpp",
 ]
 
+CLRJIT_XARCH_SRCS = [
+    "codegenxarch.cpp",
+    "emitxarch.cpp",
+    "hwintrinsiccodegenxarch.cpp",
+    "hwintrinsicxarch.cpp",
+    "lowerxarch.cpp",
+    "lsraxarch.cpp",
+    "simdcodegenxarch.cpp",
+]
+
+CLRJIT_AMD64_SRCS = CLRJIT_XARCH_SRCS + [
+    "targetamd64.cpp",
+    "unwindamd64.cpp",
+]
+
+JIT_HDRS = glob(
+    [
+        "**/*.h",
+        "**/*.hpp",
+        "**/*.inl",
+        "**/*.def",
+    ],
+    allow_empty = True,
+)
+
 cc_library(
     name = "clrjit_lib",
     srcs = CLRJIT_COMMON_SRCS + select({
         "//bazel:arm64": CLRJIT_ARM64_SRCS,
+        "//bazel:x86_64": CLRJIT_AMD64_SRCS,
         "//conditions:default": [],
     }),
-    hdrs = glob(
-        [
-            "**/*.h",
-            "**/*.hpp",
-            "**/*.inl",
-            "**/*.def",
-        ],
-        allow_empty = True,
-    ),
-    textual_hdrs = ["smcommon.cpp"],
+    hdrs = JIT_HDRS,
     copts = base_copts() + [
         "-Isrc/coreclr/jit",
         "-Isrc/coreclr/jit/jitstd",
-    ],
-    cxxopts = base_cxxopts() + [
-        "-include",
-        "src/coreclr/jit/jitpch.h",
-        "-Wno-extra-tokens",
-    ],
+    ] + select({
+        "//bazel:windows": ["/permissive-"],
+        "//conditions:default": [],
+    }),
+    cxxopts = base_cxxopts() + force_include("src/coreclr/jit/jitpch.h") + select({
+        "//bazel:windows": [],
+        "//conditions:default": ["-Wno-extra-tokens"],
+    }),
     local_defines = base_defines() + clr_feature_defines() + [
         "JIT_BUILD",
         "SELF_NO_HOST",
@@ -185,22 +211,27 @@ cc_library(
         "PROFILING_SUPPORTED",
         "clrjit_EXPORTS",
     ],
+    textual_hdrs = ["smcommon.cpp"],
     deps = [
         "//bazel:version_files",
         "//src/coreclr/debug:debug_inc",
-        "//src/coreclr/dlls/mscorrc",
-        "//src/coreclr/gcinfo:gcinfo_unix_arm64",
+        "//src/coreclr/gcinfo:gcinfo_host",
         "//src/coreclr/hosts:hosts_inc",
         "//src/coreclr/inc:clr_inc_headers",
         "//src/coreclr/interpreter:interpreter_inc",
         "//src/coreclr/jitshared:jitshared_headers",
         "//src/coreclr/md:md_inc",
         "//src/coreclr/minipal:coreclrminipal",
-        "//src/coreclr/nativeresources:nativeresourcestring",
         "//src/coreclr/pal:pal_headers",
         "//src/native:native_inc",
         "//src/native/minipal",
-    ],
+    ] + select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "//src/coreclr/dlls/mscorrc",
+            "//src/coreclr/nativeresources:nativeresourcestring",
+        ],
+    }),
     alwayslink = True,
 )
 
@@ -215,150 +246,157 @@ cc_binary(
         "//conditions:default": [],
     }),
     linkshared = True,
-    deps = [
-        ":clrjit_lib",
-    ],
+    deps = [":clrjit_lib"],
+)
+
+cc_binary(
+    name = "clrjit.dll",
+    linkopts = JIT_WIN_LINKOPTS,
+    linkshared = True,
+    win_def_file = ":clrjit_def",
+    deps = [":clrjit_lib"],
+)
+
+alias(
+    name = "clrjit",
+    actual = select({
+        "//bazel:windows": ":clrjit.dll",
+        "//conditions:default": ":libclrjit.dylib",
+    }),
 )
 
 # ---------------------------------------------------------------------------
 # Cross-target JIT libraries (matching CMake alljits component)
 # ---------------------------------------------------------------------------
 
-JIT_HDRS = glob(
-    [
-        "**/*.h",
-        "**/*.hpp",
-        "**/*.inl",
-        "**/*.def",
-    ],
-    allow_empty = True,
-)
-
-cross_jit(
-    name = "clrjit_universal_arm64_arm64",
-    gcinfo_dep = "//src/coreclr/gcinfo:gcinfo_universal_arm64",
-    hdrs = JIT_HDRS,
-    srcs = CLRJIT_COMMON_SRCS + CLRJIT_ARM64_SRCS,
-    target_defs = [
-        "TARGET_ARM64",
-        "TARGET_64BIT",
-        "FEATURE_SIMD",
-        "FEATURE_HW_INTRINSICS",
-        "FEATURE_MASKED_HW_INTRINSICS",
-    ],
-)
-
-cross_jit(
-    name = "clrjit_universal_arm_arm64",
-    gcinfo_dep = "//src/coreclr/gcinfo:gcinfo_universal_arm",
-    hdrs = JIT_HDRS,
-    srcs = [s for s in CLRJIT_COMMON_SRCS if s != "simd.cpp"] + [
-        "codegenarm.cpp",
-        "codegenarmarch.cpp",
-        "decomposelongs.cpp",
-        "emitarm.cpp",
-        "lowerarmarch.cpp",
-        "lsraarm.cpp",
-        "lsraarmarch.cpp",
-        "targetarm.cpp",
-        "unwindarmarch.cpp",
-    ],
-    target_defs = [
-        "TARGET_ARM",
-        "CONFIGURABLE_ARM_ABI",
-    ],
-)
-
-cross_jit(
-    name = "clrjit_universal_wasm_arm64",
-    gcinfo_dep = "//src/coreclr/gcinfo:gcinfo_universal_wasm",
-    hdrs = JIT_HDRS,
-    srcs = [
-        s
-        for s in CLRJIT_COMMON_SRCS
-        if s not in ("lsra.cpp", "lsrabuild.cpp", "regMaskTPOps.cpp", "unwind.cpp")
-    ] + [
-        "codegenwasm.cpp",
-        "emitwasm.cpp",
-        "fgwasm.cpp",
-        "hwintrinsiccodegenwasm.cpp",
-        "hwintrinsicwasm.cpp",
-        "lowerwasm.cpp",
-        "regallocwasm.cpp",
-        "registeropswasm.cpp",
-        "targetwasm.cpp",
-        "unwindwasm.cpp",
-    ],
-    target_defs = [
-        "TARGET_WASM",
-        "TARGET_WASMARCH",
-        "FEATURE_SIMD",
-        "FEATURE_HW_INTRINSICS",
-    ],
-)
-
-CLRJIT_XARCH_SRCS = [
-    "codegenxarch.cpp",
-    "emitxarch.cpp",
-    "hwintrinsiccodegenxarch.cpp",
-    "hwintrinsicxarch.cpp",
-    "lowerxarch.cpp",
-    "lsraxarch.cpp",
-    "simdcodegenxarch.cpp",
+_CROSS_JIT_SPECS = [
+    (
+        "clrjit_universal_arm64",
+        "//src/coreclr/gcinfo:gcinfo_universal_arm64",
+        CLRJIT_COMMON_SRCS + CLRJIT_ARM64_SRCS,
+        [
+            "TARGET_ARM64",
+            "TARGET_64BIT",
+            "FEATURE_SIMD",
+            "FEATURE_HW_INTRINSICS",
+            "FEATURE_MASKED_HW_INTRINSICS",
+        ],
+    ),
+    (
+        "clrjit_universal_arm",
+        "//src/coreclr/gcinfo:gcinfo_universal_arm",
+        [s for s in CLRJIT_COMMON_SRCS if s != "simd.cpp"] + [
+            "codegenarm.cpp",
+            "codegenarmarch.cpp",
+            "decomposelongs.cpp",
+            "emitarm.cpp",
+            "lowerarmarch.cpp",
+            "lsraarm.cpp",
+            "lsraarmarch.cpp",
+            "targetarm.cpp",
+            "unwindarmarch.cpp",
+        ],
+        [
+            "TARGET_ARM",
+            "CONFIGURABLE_ARM_ABI",
+        ],
+    ),
+    (
+        "clrjit_universal_wasm",
+        "//src/coreclr/gcinfo:gcinfo_universal_wasm",
+        [
+            s
+            for s in CLRJIT_COMMON_SRCS
+            if s not in ("lsra.cpp", "lsrabuild.cpp", "regMaskTPOps.cpp", "unwind.cpp")
+        ] + [
+            "codegenwasm.cpp",
+            "emitwasm.cpp",
+            "fgwasm.cpp",
+            "hwintrinsiccodegenwasm.cpp",
+            "hwintrinsicwasm.cpp",
+            "lowerwasm.cpp",
+            "regallocwasm.cpp",
+            "registeropswasm.cpp",
+            "targetwasm.cpp",
+            "unwindwasm.cpp",
+        ],
+        [
+            "TARGET_WASM",
+            "TARGET_WASMARCH",
+            "FEATURE_SIMD",
+            "FEATURE_HW_INTRINSICS",
+            "FEATURE_R2R_PGO",
+        ],
+    ),
+    (
+        "clrjit_unix_x64",
+        "//src/coreclr/gcinfo:gcinfo_unix_x64",
+        CLRJIT_COMMON_SRCS + CLRJIT_AMD64_SRCS,
+        [
+            "TARGET_AMD64",
+            "TARGET_64BIT",
+            "TARGET_UNIX",
+            "TARGET_UNIX_ANYOS",
+            "UNIX_AMD64_ABI",
+            "FEATURE_SIMD",
+            "FEATURE_HW_INTRINSICS",
+            "FEATURE_MASKED_HW_INTRINSICS",
+        ],
+    ),
+    (
+        "clrjit_win_x64",
+        "//src/coreclr/gcinfo:gcinfo_win_x64",
+        CLRJIT_COMMON_SRCS + CLRJIT_AMD64_SRCS,
+        [
+            "TARGET_AMD64",
+            "TARGET_64BIT",
+            "TARGET_WINDOWS",
+            "FEATURE_SIMD",
+            "FEATURE_HW_INTRINSICS",
+            "FEATURE_MASKED_HW_INTRINSICS",
+        ],
+    ),
+    (
+        "clrjit_win_x86",
+        "//src/coreclr/gcinfo:gcinfo_win_x86",
+        CLRJIT_COMMON_SRCS + CLRJIT_XARCH_SRCS + [
+            "decomposelongs.cpp",
+            "targetx86.cpp",
+            "unwindx86.cpp",
+        ],
+        [
+            "TARGET_X86",
+            "TARGET_WINDOWS",
+            "FEATURE_SIMD",
+            "FEATURE_HW_INTRINSICS",
+            "FEATURE_MASKED_HW_INTRINSICS",
+        ],
+    ),
 ]
 
-cross_jit(
-    name = "clrjit_unix_x64_arm64",
-    gcinfo_dep = "//src/coreclr/gcinfo:gcinfo_unix_x64",
-    hdrs = JIT_HDRS,
-    srcs = CLRJIT_COMMON_SRCS + CLRJIT_XARCH_SRCS + [
-        "targetamd64.cpp",
-        "unwindamd64.cpp",
-    ],
-    target_defs = [
-        "TARGET_AMD64",
-        "TARGET_64BIT",
-        "TARGET_UNIX",
-        "TARGET_UNIX_ANYOS",
-        "UNIX_AMD64_ABI",
-        "FEATURE_SIMD",
-        "FEATURE_HW_INTRINSICS",
-        "FEATURE_MASKED_HW_INTRINSICS",
-    ],
-)
+[
+    [
+        cross_jit(
+            name = base + "_" + host,
+            gcinfo_dep = gcinfo_dep,
+            hdrs = JIT_HDRS,
+            srcs = srcs,
+            target_defs = target_defs,
+        )
+        for host in ("arm64", "x64")
+    ]
+    for (base, gcinfo_dep, srcs, target_defs) in _CROSS_JIT_SPECS
+]
 
-cross_jit(
-    name = "clrjit_win_x64_arm64",
-    gcinfo_dep = "//src/coreclr/gcinfo:gcinfo_win_x64",
-    hdrs = JIT_HDRS,
-    srcs = CLRJIT_COMMON_SRCS + CLRJIT_XARCH_SRCS + [
-        "targetamd64.cpp",
-        "unwindamd64.cpp",
-    ],
-    target_defs = [
-        "TARGET_AMD64",
-        "TARGET_64BIT",
-        "TARGET_WINDOWS",
-        "FEATURE_SIMD",
-        "FEATURE_HW_INTRINSICS",
-        "FEATURE_MASKED_HW_INTRINSICS",
-    ],
-)
-
-cross_jit(
-    name = "clrjit_win_x86_arm64",
-    gcinfo_dep = "//src/coreclr/gcinfo:gcinfo_win_x86",
-    hdrs = JIT_HDRS,
-    srcs = CLRJIT_COMMON_SRCS + CLRJIT_XARCH_SRCS + [
-        "decomposelongs.cpp",
-        "targetx86.cpp",
-        "unwindx86.cpp",
-    ],
-    target_defs = [
-        "TARGET_X86",
-        "TARGET_WINDOWS",
-        "FEATURE_SIMD",
-        "FEATURE_HW_INTRINSICS",
-        "FEATURE_MASKED_HW_INTRINSICS",
-    ],
-)
+[
+    alias(
+        name = base,
+        actual = select({
+            "//bazel:windows_x86_64": ":" + base + "_x64.dll",
+            "//bazel:osx_arm64": ":lib" + base + "_arm64.dylib",
+            "//bazel:osx_x86_64": ":lib" + base + "_x64.dylib",
+            "//conditions:default": ":lib" + base + "_arm64.dylib",
+        }),
+    )
+    for (base, _, _, _) in _CROSS_JIT_SPECS
+]

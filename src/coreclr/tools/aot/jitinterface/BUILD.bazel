@@ -21,7 +21,7 @@ cc_library(
 )
 
 cc_library(
-    name = "jitinterface_arm64_lib",
+    name = "jitinterface_lib",
     srcs = [
         "corinfoexception.cpp",
         "jithost.cpp",
@@ -37,9 +37,11 @@ cc_library(
     ),
     copts = base_copts() + ["-Isrc/coreclr/tools/aot/jitinterface"],
     cxxopts = base_cxxopts(),
-    local_defines = base_defines() + [
-        "jitinterface_arm64_EXPORTS",
-    ],
+    local_defines = base_defines() + select({
+        "//bazel:arm64": ["jitinterface_arm64_EXPORTS"],
+        "//bazel:x86_64": ["jitinterface_x64_EXPORTS"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//bazel:version_files",
         "//src/coreclr/inc:clr_inc_headers",
@@ -58,8 +60,29 @@ cc_binary(
     }),
     linkshared = True,
     deps = [
-        ":jitinterface_arm64_lib",
+        ":jitinterface_lib",
         "//bazel:version_files",
         "//src/native/minipal",
     ],
+)
+
+cc_binary(
+    name = "jitinterface_x64.dll",
+    linkopts = [
+        "/DEFAULTLIB:kernel32.lib",
+    ],
+    linkshared = True,
+    deps = [
+        ":jitinterface_lib",
+        "//bazel:version_files",
+        "//src/native/minipal",
+    ],
+)
+
+alias(
+    name = "jitinterface",
+    actual = select({
+        "//bazel:windows_x86_64": ":jitinterface_x64.dll",
+        "//conditions:default": ":libjitinterface_arm64.dylib",
+    }),
 )

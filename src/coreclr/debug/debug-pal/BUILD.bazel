@@ -1,19 +1,29 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines")
+load("//bazel:clr_rules.bzl", "base_copts", "base_cxxopts", "base_defines", "text_file")
 
 package(default_visibility = ["//visibility:public"])
 
-genrule(
+text_file(
     name = "ds_ipc_pal_socket_cpp",
-    srcs = ["//src/native/eventpipe:dn_diagnosticserver_pal_srcs"],
-    outs = ["ds_ipc_pal_socket_wrapper.cpp"],
-    cmd = 'echo \'#include "src/native/eventpipe/ds-ipc-pal-socket.c"\' > $@',
+    content = '#include "src/native/eventpipe/ds-ipc-pal-socket.c"\n',
+    out = "ds_ipc_pal_socket_wrapper.cpp",
+)
+
+text_file(
+    name = "ds_ipc_pal_namedpipe_cpp",
+    content = '#include "src/native/eventpipe/ds-ipc-pal-namedpipe.c"\n',
+    out = "ds_ipc_pal_namedpipe_wrapper.cpp",
 )
 
 cc_library(
     name = "debug-pal",
     srcs = select({
-        "//bazel:windows": [],
+        "//bazel:windows": [
+            "win/processdescriptor.cpp",
+            "win/twowaypipe.cpp",
+            "win/wait.cpp",
+            ":ds_ipc_pal_namedpipe_cpp",
+        ],
         "//conditions:default": [
             "unix/processdescriptor.cpp",
             "unix/twowaypipe.cpp",
@@ -31,18 +41,24 @@ cc_library(
     ),
     copts = base_copts() + [
         "-Isrc/coreclr/debug/debug-pal",
-        "-Isrc/coreclr/debug/debug-pal/unix",
-    ],
+    ] + select({
+        "//bazel:windows": ["-Isrc/coreclr/debug/debug-pal/win"],
+        "//conditions:default": ["-Isrc/coreclr/debug/debug-pal/unix"],
+    }),
     cxxopts = base_cxxopts(),
     local_defines = base_defines() + [
         "FEATURE_CORECLR",
         "FEATURE_PERFTRACING",
         "FEATURE_PERFTRACING_STANDALONE_PAL",
-        "HAVE_PIPE2=0",
-        "PAL_IMPLEMENTATION",
-        "_POSIX_C_SOURCE=200809L",
         "__STDC_FORMAT_MACROS",
-    ],
+    ] + select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "HAVE_PIPE2=0",
+            "PAL_IMPLEMENTATION",
+            "_POSIX_C_SOURCE=200809L",
+        ],
+    }),
     textual_hdrs = ["//src/native/eventpipe:dn_diagnosticserver_pal_srcs"],
     deps = [
         "//src/coreclr/debug:debug_inc",

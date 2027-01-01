@@ -28,12 +28,16 @@ cc_library(
     copts = base_copts() + [
         "-Isrc/native/external/zstd/lib",
         "-Isrc/native/external/zstd/lib/common",
-        "-Wno-undef",
-        "-Wno-shadow",
-        "-Wno-cast-align",
-        "-Wno-cast-qual",
-        "-Wno-strict-prototypes",
-    ],
+    ] + select({
+        "//bazel:windows": [],
+        "//conditions:default": [
+            "-Wno-undef",
+            "-Wno-shadow",
+            "-Wno-cast-align",
+            "-Wno-cast-qual",
+            "-Wno-strict-prototypes",
+        ],
+    }),
     includes = ["lib"],
     local_defines = base_defines() + [
         "XXH_NAMESPACE=ZSTD_",
