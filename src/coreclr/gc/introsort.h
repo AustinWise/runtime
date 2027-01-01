@@ -21,7 +21,7 @@ private:
 public:
     static void sort (uint8_t** begin, uint8_t** end, int ignored)
     {
-        ignored = 0;
+        (void)ignored;
         introsort_loop (begin, end, max_depth);
         insertionsort (begin, end);
     }
